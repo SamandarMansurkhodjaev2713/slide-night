@@ -1,0 +1,28 @@
+/** The order of the evening. Build and browser read the same list. */
+export type Film = 'lake' | 'dive' | 'washing' | 'tent' | 'picnic' | 'cat' | 'snow';
+export type Card = 'title' | 'yours' | 'price' | 'ask' | 'white';
+
+export interface Station {
+  readonly id: string;
+  readonly slide: { film: Film } | { card: Card };
+  /** Where the middle of an upright crop falls, 0..1 across the slide. */
+  readonly focal?: number;
+}
+
+export const DECK = [
+  { id: 'title', slide: { card: 'title' } },
+  { id: 'lake', slide: { film: 'lake' }, focal: 0.5 },
+  { id: 'dive', slide: { film: 'dive' }, focal: 0.62 },
+  { id: 'washing', slide: { film: 'washing' }, focal: 0.5 },
+  { id: 'tent', slide: { film: 'tent' }, focal: 0.5 },
+  { id: 'picnic', slide: { film: 'picnic' }, focal: 0.34 },
+  { id: 'cat', slide: { film: 'cat' }, focal: 0.79 },
+  { id: 'yours', slide: { card: 'yours' } },
+  { id: 'price', slide: { card: 'price' } },
+  { id: 'ask', slide: { card: 'ask' } },
+  { id: 'snow', slide: { film: 'snow' }, focal: 0.48 },
+  { id: 'lights', slide: { card: 'white' } },
+] as const satisfies readonly Station[];
+
+export type StationId = (typeof DECK)[number]['id'];
+export const indexOf = (id: string): number => DECK.findIndex((s) => s.id === id);

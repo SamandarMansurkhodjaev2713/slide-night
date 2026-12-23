@@ -1,0 +1,165 @@
+/** Seconds. Measured against the thing itself: see docs/MOTION.md. */
+export const TIME = { up: 0.15, turn: 0.17, each: 0.03, fall: 0.112, fade: 0.2 } as const;
+
+type Phase = 'rest' | 'up' | 'dark' | 'down';
+
+/**
+ * One press of the remote. A cam lifts the slide, the drum turns a tooth, gravity drops the next one,
+ * then the lens goes looking for it. The shutter hides everything but the last part.
+ */
+export class Cycle {
+  /** 1: a slide stands in the light. */
+  drop = 0;
+  /** 1: light reaches the screen. */
+  shutter = 0;
+  /** Drum position in teeth. */
+  turn = 0;
+  /** Lens error; 0 is sharp, sign tells which side. */
+  focus = 1.2;
+  /** Tremble of the mount after it lands. */
+  settle = 0;
+  index = 0;
+  private phase: Phase = 'rest';
+  private t = 0;
+  private goal = 0;
+  private from = 0;
+  private speed = 0;
+  private sharp = 0;
+  private popped = true;
+  private ready = true;
+
+  constructor(
+    /** Called in the dark. Resolves once the slide can be shown. */
+    private readonly swap: (index: number) => Promise<void>,
+    private readonly sound: (what: 'lift' | 'land') => void,
+    private readonly still: boolean,
+  ) {}
+
+  /** The slide the visitor will end up on. */
+  get target(): number {
+    return this.goal;
+  }
+
+  get resting(): boolean {
+    return this.phase === 'rest' && Math.abs(this.focus) < 0.004 && Math.abs(this.speed) < 0.02 && this.popped;
+  }
+
+  request(index: number): void {
+    if (index === this.goal) return;
+    this.goal = index;
+    if (this.phase === 'rest') this.lift();
+  }
+
+  /** Put the first slide in without the mechanism. */
+  start(index: number): void {
+    this.index = this.goal = index;
+    this.turn = index;
+    this.drop = 1;
+    this.shutter = 1;
+    if (this.still) this.focus = 0;
+    this.popped = this.still;
+  }
+
+  /** Same slot, new slide: the visitor has just put something else into it. */
+  reload(): void {
+    if (this.phase === 'rest') this.lift();
+  }
+
+  private lift(): void {
+    this.phase = 'up';
+    this.t = 0;
+    this.sound('lift');
+  }
+
+  update(dt: number): void {
+    this.t += dt;
+    if (this.still) return this.fade();
+    if (this.phase === 'up') {
+      const k = Math.min(1, this.t / TIME.up);
+      this.drop = 1 - Math.sin((k * Math.PI) / 2) ** 2;
+      this.shutter = Math.max(0, 1 - this.t / 0.05);
+      if (k === 1) this.dark();
+    } else if (this.phase === 'dark') {
+      const steps = Math.abs(this.index - this.from);
+      const span = TIME.turn + TIME.each * Math.min(8, steps);
+      const k = Math.min(1, this.t / span);
+      // A ratchet: quick start, one small bounce against the tooth.
+      const e = 1 - Math.cos(k * Math.PI * 1.5) * Math.exp(-k * 5) * (1 - k);
+      this.turn = this.from + (this.index - this.from) * Math.min(1.02, e);
+      if (k === 1 && this.ready) {
+        this.turn = this.index;
+        if (this.goal !== this.index) this.dark();
+        else {
+          this.phase = 'down';
+          this.t = 0;
+        }
+      }
+    } else if (this.phase === 'down') {
+      const k = Math.min(1, this.t / TIME.fall);
+      this.drop = k * k;
+      this.shutter = Math.max(0, (k - 0.6) / 0.4);
+      if (k === 1) {
+        this.phase = 'rest';
+        this.t = 0;
+        this.focus = 1;
+        this.speed = -3;
+        this.popped = false;
+        this.settle = 1;
+        this.sound('land');
+        if (this.goal !== this.index) this.lift();
+      }
+    }
+    this.settle *= Math.exp(-dt * 9);
+    this.lens(dt);
+  }
+
+  /** Autofocus motor on a weak spring: it runs past, comes back, runs past a little less. */
+  private lens(dt: number): void {
+    if (this.phase !== 'rest') return;
+    // Two seconds in the heat and the film bows; the picture swims and the lens goes after it.
+    this.sharp = !this.popped && this.t > 2.3 && this.t < 2.52 ? 0.24 : 0;
+    if (this.t > 2.6) this.popped = true;
+    const n = Math.max(1, Math.ceil(dt / 0.008));
+    for (let i = 0; i < n; i++) {
+      this.speed += (-118 * (this.focus - this.sharp) - 7.2 * this.speed) * (dt / n);
+      this.focus += this.speed * (dt / n);
+    }
+    if (this.popped && Math.abs(this.focus) < 0.004 && Math.abs(this.speed) < 0.02) this.focus = 0;
+  }
+
+  private dark(): void {
+    this.phase = 'dark';
+    this.t = 0;
+    this.shutter = 0;
+    this.from = this.index;
+    this.index = this.goal;
+    this.ready = false;
+    const mine = this.index;
+    const done = (): void => {
+      if (mine === this.index) this.ready = true;
+    };
+    void this.swap(mine).then(done, done);
+  }
+
+  /** Without movement: the light goes down on one slide and up on the next. */
+  private fade(): void {
+    this.focus = this.settle = 0;
+    this.popped = true;
+    this.speed = 0;
+    const k = Math.min(1, this.t / TIME.fade);
+    if (this.phase === 'up') {
+      this.shutter = 1 - k;
+      if (k === 1) this.dark();
+    } else if (this.phase === 'dark') {
+      if (!this.ready) return;
+      this.turn = this.index;
+      if (this.goal !== this.index) return this.dark();
+      this.phase = 'down';
+      this.t = 0;
+    } else if (this.phase === 'down') {
+      this.drop = 1;
+      this.shutter = k;
+      if (k === 1) this.phase = 'rest';
+    }
+  }
+}
