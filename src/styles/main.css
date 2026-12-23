@@ -336,8 +336,8 @@ html:not(.js) .own :is(.mount, input) {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -90px -110px -200px -20vw;
-  background: radial-gradient(closest-side, #080504d9, #080504a6 55%, #08050400);
+  inset: -160px -200px -260px -24vw;
+  background: radial-gradient(closest-side, #080504bf, #08050499 40%, #08050440 72%, #08050400);
   pointer-events: none;
 }
 .js:not(.flat) :is(.say-picnic, .say-yours, .say-ask) {
@@ -345,7 +345,7 @@ html:not(.js) .own :is(.mount, input) {
   right: max(var(--edge), 5vw);
 }
 .js:not(.flat) :is(.say-picnic, .say-yours, .say-ask)::before {
-  inset: -90px -20vw -200px -110px;
+  inset: -160px -24vw -260px -200px;
 }
 
 .live .stage {

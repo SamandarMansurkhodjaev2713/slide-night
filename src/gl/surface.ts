@@ -116,6 +116,10 @@ void main() {
   // Metal shows the room, not a colour of its own: approximate the room by the light that reached this spot.
   vec3 col = albedo * (1. - uMetal) * E + F * glossy + F * E * mix(.35, 1.1, uMetal);
   col += uGlow * uTint * uLamp;
+  // The gate is not light-tight: a warm rim escapes beside the raised mounts and rakes over the drum.
+  vec3 spill = vec3(.2275, .925, 1.2) - vP;
+  float d2 = dot(spill, spill);
+  col += (albedo + .04) * uLeak * .0035 / (d2 + .0012) * max(dot(N, spill) / sqrt(d2) * .8 + .2, 0.) * smoothstep(.16, .0, d2);
 #ifdef VENT
   // Behind the cooling slots stands three hundred watts.
   col += uLeak * step(.83, vP.y) * vec3(1., .62, .34) * (.5 + .5 * abs(dot(G, V)));
