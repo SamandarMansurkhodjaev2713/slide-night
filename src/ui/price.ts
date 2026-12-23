@@ -1,6 +1,6 @@
 import { count, days, euros, RANGE, slidesWord } from '../state/price';
 import { recall, remember } from '../state/store';
-import { $, $$, type Strings } from './dom';
+import { $, $$, onLanguage, type Strings } from './dom';
 
 export interface Amount {
   readonly value: number;
@@ -42,6 +42,10 @@ export function price(t: Strings, changed: (price: string) => void): Amount {
   rule?.addEventListener('input', () => set(Number(rule.value)));
   select?.addEventListener('change', () => set(Number(select.value)));
   show();
+  onLanguage(() => {
+    show();
+    changed(euros(n, t.lang));
+  });
   return {
     get value() {
       return n;

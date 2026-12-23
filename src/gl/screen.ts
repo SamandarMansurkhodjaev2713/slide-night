@@ -75,7 +75,10 @@ void main() {
   }
   float soft = 1.2 + 26. * blur;
   vec2 m = vT - .5; float hot = 1.08 - .62 * dot(m, m);
-  float weave = .965 + .07 * noise(vP.xy * 900.);
+  // Glass-beaded cloth that lives rolled up: a fine tooth, faint waves across, a curl along both edges.
+  vec2 s0 = vP.xy - uRect.xy; float side = abs(s0.x) / uRect.z;
+  float weave = .955 + .06 * noise(vP.xy * 700.) + .035 * noise(vP.xy * vec2(260., 40.));
+  weave *= 1. + .022 * sin(s0.y * 17. + 1.6 * noise(vP.xy * 2.1)) * (.4 + .6 * side) - .05 * smoothstep(.86, 1., side) + .02 * noise(vP.xy * vec2(3., 9.));
   c *= g * hot * weave * uWarm * hand(vT, soft) * uShutter * uGain;
   // Stray light: matte white cloth is never quite black, even between slides.
   vec3 stray = uLamp * .62 + uMoon * .012 + (uZone[1] + uZone[4]) * .012;

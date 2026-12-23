@@ -19,6 +19,7 @@ export function magazine(scene: () => Evening | null, path: Path | null): void {
   };
   button.addEventListener('click', () => {
     mark();
+    button.setAttribute('aria-expanded', 'true');
     box.showModal();
     root.classList.add('picking');
     scene()?.openMenu(true);
@@ -26,15 +27,39 @@ export function magazine(scene: () => Evening | null, path: Path | null): void {
   });
   box.addEventListener('close', () => {
     root.classList.remove('picking');
+    button.setAttribute('aria-expanded', 'false');
     scene()?.openMenu(false);
   });
   $('[data-close]', box)?.addEventListener('click', () => box.close());
+  // The slides themselves can be pointed at, not only their names.
+  let near = -1;
+  let pressed = -1;
+  const words = (e: Event): boolean => !!(e.target as Element).closest('a, button');
+  const aim = (e: PointerEvent): number =>
+    scene()?.under((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2) ?? -1;
+  const point = (i: number): void => {
+    if (i === near) return;
+    near = i;
+    links.forEach((a) => a.classList.toggle('near', i >= 0 && Number(a.dataset['pick']) === i));
+    scene()?.pick(i);
+  };
+  box.addEventListener('pointermove', (e) => {
+    if (words(e)) return;
+    point(aim(e));
+    box.classList.toggle('over', near >= 0);
+  });
+  box.addEventListener('pointerdown', (e) => {
+    pressed = words(e) ? -1 : aim(e);
+  });
   box.addEventListener('click', (e) => {
-    if (e.target === box) box.close();
+    if (words(e)) return;
+    const link = links.find((a) => pressed >= 0 && Number(a.dataset['pick']) === pressed);
+    if (link) link.click();
+    else box.close();
   });
   for (const a of links) {
     const i = Number(a.dataset['pick']);
-    const look = (): void => scene()?.pick(i);
+    const look = (): void => point(i);
     a.addEventListener('pointerenter', look);
     a.addEventListener('focus', look);
     a.addEventListener('click', (e) => {

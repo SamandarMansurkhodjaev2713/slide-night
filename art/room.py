@@ -22,7 +22,7 @@ LX = PX - .0925  # the lens sits under the slot at nine o'clock, where a radial 
 ATLAS = {'room': [], 'near': []}
 # grey reflectance while baking; real colours live in the page's material table
 GREY = dict(paper=.32, parquet=.2, plaster=.72, trim=.6, rug=.3, sofa=.2, chair=.16, wood=.16, books=.3, brass=.4, shade=.6, curtain=.35, leaf=.1, pot=.5,
-            shell=.05, alloy=.5, tray=.04, tabletop=.18, mug=.4, card=.55, cat=.08, felt=.2, corn=.7, glass=.3, cable=.05, throw=.45, dark=.02, frame=.12, print=.4)
+            shell=.05, alloy=.5, tray=.04, tabletop=.18, mug=.4, card=.55, case=.14, cat=.08, felt=.2, corn=.7, glass=.3, cable=.05, throw=.45, dark=.02, frame=.12, print=.4, steel=.5, rubber=.03, red=.25, mount=.6, nest=.3, wool=.4)
 MATS = {}
 
 
@@ -77,10 +77,10 @@ def bm_clean(o):
     b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(b, dist=1e-6, edges=b.edges); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free()
 
 
-def tube(pts, r, m, atlas='room', v=10, name='tube', closed=False, taper=None):
+def tube(pts, r, m, atlas='room', v=10, name='tube', closed=False, taper=None, res=6):
     c = bpy.data.curves.new(name, 'CURVE'); c.dimensions = '3D'; s = c.splines.new('NURBS'); s.points.add(len(pts) - 1)
     for i, (p, q) in enumerate(zip(s.points, pts)): p.co = (*q, 1); p.radius = taper(i / (len(pts) - 1)) if taper else 1
-    s.use_endpoint_u = not closed; s.use_cyclic_u = closed; s.order_u = 4; c.bevel_depth = r; c.bevel_resolution = max(1, v // 4); c.resolution_u = 6; c.use_fill_caps = True
+    s.use_endpoint_u = not closed; s.use_cyclic_u = closed; s.order_u = 4; c.bevel_depth = r; c.bevel_resolution = max(1, v // 4); c.resolution_u = res; c.use_fill_caps = True
     t = bpy.data.objects.new(name, c); bpy.context.collection.objects.link(t)
     me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t)
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); me.materials.clear(); me.materials.append(mat(m)); ATLAS[atlas].append(o); shade(o, 60); return o
@@ -115,7 +115,7 @@ def cushion(c, s, m, rot=(0, 0, 0), puff=.5, seed=0, atlas='room', piping=True, 
         ax = min(range(3), key=lambda i: s[i]); a, b = [i for i in range(3) if i != ax]; M = o.matrix_basis.copy(); pts = []
         for i in range(56):
             t = 2 * math.pi * i / 56; u = [0, 0, 0]; u[a] = math.cos(t); u[b] = math.sin(t); u[ax] = 1e-4; pts.append(M @ (P(*u) * 1.004))
-        tube(pts, .0055, m, atlas, 6, closed=True)
+        tube(pts, .0055, m, atlas, 6, closed=True, res=2)
     return o
 
 
@@ -179,18 +179,35 @@ def furniture():
     for s in (-1, 1): cushion((sx + s * .94, sy - .02, .42), (.20, .84, .42), 'sofa', (0, 0, 0), .4, 9 + s)
     for a in (-.8, .8):
         for b in (-.32, .32): lathe([(0, 0), (.014, 0), (.022, .13), (0, .13)], 'wood', (sx + a, sy + b, 0), v=14)
-    # a throw somebody has just got out from under
-    vs = []; fs = []; n, q = 26, 44; uv = []
+    # a throw somebody has just got out from under: hung over the back, lying on whatever the cushions do underneath
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    def hit(o_, d_, far):
+        ok, p, *_ = bpy.context.scene.ray_cast(dg, Vector(o_), Vector(d_), distance=far); return p if ok else None
+    vs = []; fs = []; n, q = 30, 56; uv = []; path = []
     for i in range(n + 1):
+        x = sx + .20 + .50 * i / n; line = [(sy - .432, .37 + .30 * k / 8) for k in range(9)]
+        for k in range(1, 15):
+            y = sy - .432 + .36 * k / 15; p = hit((x, y, 1.4), (0, 0, -1), .9); line.append((y, (p.z if p else .72)))
+        for k in range(8):
+            z = .84 - .32 * k / 7; p = hit((x, sy + .30, z), (0, -1, 0), .7); line.append(((p.y if p else sy - .08), z))
+        path.append(line)
+    def ease_(a, m_):  # cloth bridges the gaps: neighbours pull each other out of every hollow
+        for _ in range(m_): a = [[(sum(a[min(max(i + d, 0), n)][k][0] for d in (-1, 0, 1)) / 3, max(sum(a[min(max(i + d, 0), n)][k][1] for d in (-1, 0, 1)) / 3, a[i][k][1] if 8 < k < 23 else 0)) for k in range(len(a[0]))] for i in range(n + 1)]
+        return a
+    path = ease_(path, 5)
+    for i in range(n + 1):
+        line = path[i]; run = [0]
+        for a, b in zip(line, line[1:]): run.append(run[-1] + math.dist(a, b))
         for j in range(q + 1):
-            u = i / n; t = j / q; x = sx + .20 + .50 * u + .05 * math.sin(t * 3 + 1); s = t * 1.28
-            if s < .44: y, z = sy - .438, .37 + s
-            elif s < .76: a = (s - .44) / .32 * math.pi * .5; y, z = sy - .438 + .20 * (1 - math.cos(a)) * 1.2, .81 + .095 * math.sin(a)
-            else: y, z = sy - .198 + (s - .76) * .33, .905 - (s - .76) * .80
-            w = noise.noise(Vector((u * 5, s * 4, 3))) * .02 + .008 * math.sin(u * 21 + 2 * math.sin(s * 5))
-            vs.append((x, y - w - .008, z + abs(w) * .6)); uv.append((u * .5, s))
+            u = i / n; s = j / q * run[-1]; k = max(1, next((e for e, r_ in enumerate(run) if r_ >= s), len(run) - 1)); f = (s - run[k - 1]) / max(run[k] - run[k - 1], 1e-6)
+            a, b = line[k - 1], line[k]; y, z = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+            t_ = Vector((b[0] - a[0], b[1] - a[1])).normalized(); off = .012 + abs(noise.noise(Vector((u * 5, s * 4, 3)))) * .016 + .006 * (1 + math.sin(u * 21 + 2 * math.sin(s * 5)))
+            vs.append((sx + .20 + .50 * u + .03 * math.sin(s * 3 + 1), y - t_.y * off, z + t_.x * off)); uv.append((u * .5, s))
     for i in range(n):
         for j in range(q): a = i * (q + 1) + j; fs.append((a, a + q + 1, a + q + 2, a + 1))
+    for i in range(0, n + 1):  # knotted fringe along the hanging edge
+        x, y, z = vs[i * (q + 1)]; d = R.uniform(-.006, .006)
+        tube([(x, y - .003, z + .008), (x, y - .006, z - .006), (x + d * .5, y - .005, z - .026), (x + d, y - .004 + d, z - .052)], .0034, 'throw', v=5, taper=lambda t: 1.15 if t < .3 else .8 + .5 * t)
     o = add('throw', vs, fs, 'throw', smooth=180, uv=uv); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .007; o['smooth'] = 60
     # armchair on the right, turned to the screen
     ax, ay, az = 1.42, .55, .22; M = Matrix.Translation((ax, ay, 0)) @ Matrix.Rotation(az, 4, 'Z')
@@ -254,41 +271,91 @@ def projector():
     for k, (w, d, h, r) in enumerate(((.25, .19, .031, .06), (.23, .175, .024, -.05), (.20, .16, .020, .11))):
         box((PX + .01 * k, PY + .02, z + h / 2), (w, d, h), 'books', N, r=.002, rot=(0, 0, r)); box((PX + .01 * k + .003, PY + .017, z + h / 2), (w - .004, d + .0015, h - .007), 'card', N, rot=(0, 0, r)); z += h + .0008
     q = PZ
-    # body: pressed-steel tub, alloy deck, front and rear bezels
-    box((PX, PY, q + .055), (.285, .285, .092), 'shell', N, r=.014, seg=4); box((PX, PY, q + .107), (.300, .300, .014), 'alloy', N, r=.006, seg=3)
-    box((PX, PY + .1445, q + .055), (.262, .006, .074), 'alloy', N, r=.0025); box((PX, PY - .1445, q + .055), (.262, .006, .074), 'alloy', N, r=.0025)
+    screw = lambda x, y, z, rot=(0, 0, 0), r=.0036: (lathe([(0, .0016), (r * .8, .0013), (r, .0004), (r, -.002)], 'steel', (x, y, z), N, 16, rot, name='screw'), box((x, y, z), (r * 1.7, .0008, .0034), 'dark', N, rot=(rot[0], rot[1], rot[2] + R.uniform(0, 3.1)) if not rot[0] and not rot[1] else rot, name='slot'))
+    # body: a die-cast pan, a pressed housing on it with a shadow gap between, an alloy deck on top
+    box((PX, PY, q + .019), (.288, .288, .022), 'shell', N, r=.006, seg=4)
+    box((PX, PY, q + .0315), (.276, .276, .004), 'dark', N)
+    tub = box((PX, PY, q + .066), (.285, .285, .066), 'shell', N, r=.011, seg=5)
+    cut = []
+    for s_ in (-1, 1):
+        for k in range(11): cut.append(((PX + s_ * .1425, PY - .085 + k * .0125, q + .067), (.024, .0058, .040)))
+    for k in range(13): cut.append(((PX - .098 + k * .0095, PY - .1425, q + .067), (.0050, .024, .036)))
+    cs = [box(c, d, 'dark', N, r=.0024, seg=3, name='cut') for c, d in cut]
+    for c in cs: ATLAS[N].remove(c)
+    bake_mods(cs); join(cs, 'cut'); knife = bpy.context.object
+    m = tub.modifiers.new('cut', 'BOOLEAN'); m.object = knife; m.solver = 'EXACT'; bake_mods([tub]); bpy.data.objects.remove(knife); shade(tub, 32)
+    # what is behind the slots: the page draws the lamp there, seen through them at the right angle
+    for s_ in (-1, 1): box((PX + s_ * .1318, PY - .0225, q + .067), (.0006, .140, .044), 'dark', N, name='vent')
+    box((PX - .041, PY - .1318, q + .067), (.128, .0006, .040), 'dark', N, name='vent')
+    box((PX, PY, q + .1025), (.281, .281, .004), 'dark', N)
+    deck = box((PX, PY, q + .1085), (.300, .300, .009), 'alloy', N, r=.0042, seg=5)
+    for x in (-.139, .139):
+        for y in (-.139, .139): screw(PX + x, PY + y, q + .113)
+    # feet, the front one is a levelling screw
     for x in (-.105, .105):
-        for y in (-.105, .105): lathe([(0, -.006), (.011, -.006), (.013, .012), (0, .012)], 'tray', (PX + x, PY + y, q + .002), N, 18)
-    # cooling slots, both sides and rear
-    for s in (-1, 1):
-        for k in range(11): box((PX + s * .1435, PY - .085 + k * .0125, q + .056), (.004, .0055, .052), 'dark', N, r=.001, seg=1)
-    for k in range(13): box((PX - .098 + k * .0095, PY - .1485, q + .060), (.0045, .004, .040), 'dark', N, r=.001, seg=1)
-    # rear panel: rocker switch, focus keys, cord socket
-    box((PX + .058, PY - .149, q + .070), (.030, .006, .016), 'tray', N, r=.002); box((PX + .058, PY - .1525, q + .071), (.024, .005, .010), 'felt', N, r=.0015, rot=(.22, 0, 0))
-    for x in (.088, .108): lathe([(0, 0), (.0068, 0), (.0062, .007), (0, .007)], 'tray', (PX + x, PY - .148, q + .070), N, 20, (math.pi / 2, 0, 0))
-    lathe([(0, 0), (.012, 0), (.012, .005), (.008, .005), (.008, .001), (0, .001)], 'tray', (PX + .082, PY - .148, q + .040), N, 24, (math.pi / 2, 0, 0))
-    # lens: barrel with a knurled ring, glass set back inside
-    fr = (-math.pi / 2, 0, 0); lz = q + .055
-    lathe([(.040, .0), (.040, .012), (.034, .014), (.034, .03), (.0365, .031)] + [(.0365 if k % 2 else .0350, .032 + k * .0016) for k in range(14)] + [(.0365, .056), (.034, .058), (.034, .086), (.0325, .088), (.0285, .088), (.027, .074), (.027, .02)], 'tray', (LX, PY + .147, lz), N, 56, fr, 25, 'barrel')
-    lathe([(.027, .0), (.02, .006), (.01, .0092), (0, .010)], 'glass', (LX, PY + .147 + .062, lz), N, 40, fr, 80, 'lens')
-    # tray: drum, 80 ribs, hub and locking ring. The mounts themselves are placed by the page, they have to move.
+        for y in (-.105, .105): lathe([(0, -.006), (.010, -.006), (.012, -.004), (.013, .010), (0, .010)], 'rubber', (PX + x, PY + y, q), N, 24)
+    # rear panel, let into the housing: rocker, two keys, socket with its earth pins
+    box((PX + .090, PY - .1432, q + .067), (.078, .003, .050), 'alloy', N, r=.0012, seg=2)
+    for x in (.055, .125):
+        for z_ in (.0465, .0875): screw(PX + x, PY - .1449, q + z_, (math.pi / 2, 0, 0), .0024)
+    box((PX + .072, PY - .1455, q + .073), (.023, .004, .015), 'tray', N, r=.0016, seg=3); box((PX + .072, PY - .1480, q + .0735), (.018, .006, .0105), 'red', N, r=.0014, seg=3, rot=(.24, 0, 0))
+    for x in (.096, .112): lathe([(0, .0085), (.0040, .0085), (.0052, .0075), (.0054, 0), (.0070, 0), (.0070, -.002)], 'tray', (PX + x, PY - .1448, q + .074), N, 28, (math.pi / 2, 0, 0))
+    lathe([(0, .0005), (.0085, .0005), (.0085, .004), (.0115, .004), (.0125, .003), (.0125, -.002)], 'tray', (PX + .082, PY - .1448, q + .053), N, 32, (math.pi / 2, 0, 0))
+    lathe([(0, .030), (.0040, .030), (.0044, .010), (.0074, .009), (.0080, .001)] , 'rubber', (PX + .082, PY - .1452, q + .053), N, 20, (math.pi / 2, 0, 0))
+    # carrying handle, folded down against the right side
+    hx = PX + .1455
+    tube([(hx - .004, PY + .062, q + .088), (hx + .009, PY + .062, q + .088), (hx + .011, PY + .060, q + .080), (hx + .011, PY + .058, q + .050), (hx + .011, PY + .050, q + .042), (hx + .011, PY - .050 + .16, q + .042)][:5] + [(hx + .011, PY + .100, q + .042), (hx + .011, PY + .112, q + .050), (hx + .011, PY + .114, q + .080), (hx + .009, PY + .114, q + .088), (hx - .004, PY + .114, q + .088)], .0028, 'steel', N, 12, 'handle')
+    # select bar in front of the drum, worn by one thumb
+    box((PX + .086, PY + .137, q + .1150), (.030, .011, .005), 'tray', N, r=.0016, seg=4)
+    # lens: tube, focusing ring with cut knurls, a lip that keeps stray light off the glass
+    fr = (-math.pi / 2, 0, 0); lz = q + .055; ly = PY + .1425
+    lathe([(.0425, .0), (.0425, .006), (.0415, .0075), (.0365, .0082), (.0345, .010), (.0345, .024), (.0350, .0245)], 'alloy', (LX, ly, lz), N, 64, fr, 30, 'collar')
+    vs = []; fs = []; kn = 168; prof = [(.0350, .0245), (.0376, .0258), (.0382, .0275), (.0382, .0525), (.0376, .0542), (.0350, .0555)]
+    for i in range(kn):
+        a = 2 * math.pi * i / kn; d = .0010 if i % 4 < 2 else 0
+        vs += [((r - (d if 1 <= k <= 4 else 0)) * math.cos(a), (r - (d if 1 <= k <= 4 else 0)) * math.sin(a), z) for k, (r, z) in enumerate(prof)]
+    for i in range(kn):
+        j = (i + 1) % kn; fs += [(i * 6 + k, j * 6 + k, j * 6 + k + 1, i * 6 + k + 1) for k in range(5)]
+    add('knurl', vs, fs, 'rubber', N, (LX, ly, lz), fr, 28)
+    lathe([(.0345, .0555), (.0345, .088), (.0342, .0895), (.0336, .0902), (.0322, .0902), (.0316, .0895), (.0312, .084), (.0296, .0835), (.0290, .0725), (.0276, .072), (.0276, .066)], 'tray', (LX, ly, lz), N, 72, fr, 28, 'barrel')
+    lathe([(.0276, .0665), (.022, .0698), (.0155, .0722), (.008, .0736), (0, .0740)], 'glass', (LX, ly, lz), N, 56, fr, 80, 'lens')
+    # focus knob on the lens side, milled edge
+    vs = []; fs = []; kn = 72; prof = [(0, .012), (.0085, .012), (.0100, .0112), (.0104, .010), (.0104, .002), (.0095, .001), (.004, .0), (.004, -.006)]
+    for i in range(kn):
+        a = 2 * math.pi * i / kn; d = .00055 if i % 2 else 0
+        vs += [((r - (d if 2 <= k <= 5 else 0)) * math.cos(a), (r - (d if 2 <= k <= 5 else 0)) * math.sin(a), z) for k, (r, z) in enumerate(prof)]
+    for i in range(kn):
+        j = (i + 1) % kn; fs += [(i * 8 + k, j * 8 + k, j * 8 + k + 1, i * 8 + k + 1) for k in range(7)]
+    o = add('knob', vs, fs, 'alloy', N, (PX - .1425, PY + .098, q + .067), (0, -math.pi / 2, 0), 30); bm_clean(o); shade(o, 30)
+    # tray: drum, 80 ribs, hub and locking ring. The mounts and the numbers are placed by the page, they have to move.
     tz = q + .114
-    lathe([(.062, .0), (.1235, .0), (.1255, .002), (.1255, .010), (.1225, .012), (.1225, .046), (.1205, .048), (.1190, .046), (.1190, .006), (.064, .006), (.064, .050), (.060, .054), (.050, .056), (.036, .056), (.034, .060), (.020, .061), (.018, .066), (0, .066)], 'tray', (PX, PY, tz), N, 96, ang=30, name='drum')
+    lathe([(.062, .0), (.1215, .0), (.1235, .001), (.1240, .003), (.1240, .039), (.1262, .0405), (.1266, .0415), (.1266, .0465), (.1260, .0474), (.1196, .0474), (.1190, .0468), (.1190, .006), (.064, .006), (.064, .050), (.0632, .0520), (.0610, .0532), (.0520, .0540), (.0512, .0556), (.0400, .0556), (.0392, .0580), (.0380, .0590), (.0240, .0590), (.0232, .0575), (.0110, .0575), (.0100, .0590), (0, .0590)], 'tray', (PX, PY, tz), N, 120, ang=30, name='drum')
+    for k in range(3):  # finger lugs of the locking ring
+        a = k * 2.094 + .4; box((PX + .0300 * math.cos(a), PY + .0300 * math.sin(a), tz + .0605), (.013, .0045, .0045), 'tray', N, r=.0014, seg=3, rot=(0, 0, a))
     n = 80; vs = []; fs = []
     for k in range(n):
         a = 2 * math.pi * (k + .5) / n; c, s = math.cos(a), math.sin(a)
-        for r0, r1, z0, z1, w in ((.0665, .1195, .006, .044, .0007), (.1222, .1262, .012, .047, .0012)):
+        for r0, r1, z0, z1, w in ((.0640, .1195, .006, .0445, .0006), (.1230, .1254, .005, .038, .0010)):
             b = len(vs)
             for r_, zz, t in ((r0, z0, -w), (r1, z0, -w), (r1, z1, -w), (r0, z1, -w), (r0, z0, w), (r1, z0, w), (r1, z1, w), (r0, z1, w)): vs.append((r_ * c - t * s, r_ * s + t * c, zz))
             fs += [(b, b + 1, b + 2, b + 3), (b + 7, b + 6, b + 5, b + 4), (b + 3, b + 2, b + 6, b + 7), (b + 1, b + 5, b + 6, b + 2), (b, b + 3, b + 7, b + 4)]
     add('ribs', vs, fs, 'tray', N, (PX, PY, tz), smooth=20)
-    # mains cable off the back of the table; remote lead
-    tube([(PX + .082, PY - .15, q + .04), (PX + .085, PY - .21, q + .035), (PX + .12, PY - .262, q - .05), (PX + .13, PY - .27, .45), (PX + .12, PY - .28, .12), (PX + .2, PY - .33, .012), (PX + .55, PY - .3, .006), (PX + 1.0, PY - .55, .006), (PX + 1.5, PY - .5, .006), (2.38, PY - .4, .02)], .0032, 'cable', N, 8)
+    # mains cable off the back of the table
+    tube([(PX + .082, PY - .172, q + .053), (PX + .083, PY - .196, q + .050), (PX + .090, PY - .235, q + .010), (PX + .105, PY - .262, q - .06), (PX + .115, PY - .27, .45), (PX + .12, PY - .28, .12), (PX + .2, PY - .33, .012), (PX + .55, PY - .3, .006), (PX + 1.0, PY - .55, .006), (PX + 1.5, PY - .5, .006), (2.38, PY - .4, .02)], .0034, 'cable', N, 12)
+    # the remote, put down a moment ago, its lead going under the projector
+    rx, ry, ra = PX + .222, PY + .055, .32; T = Matrix.Translation((rx, ry, .727)) @ Matrix.Rotation(ra, 4, 'Z'); rp = lambda x, y, z: tuple(T @ Vector((x, y, z)))
+    box(rp(0, 0, .010), (.044, .104, .019), 'tray', N, r=.005, seg=5, rot=(0, 0, ra)); box(rp(0, 0, .0205), (.036, .094, .0016), 'alloy', N, r=.0007, seg=2, rot=(0, 0, ra))
+    for y, m_ in ((.022, 'red'), (-.006, 'mount')): box(rp(0, y, .0226), (.022, .019, .0044), m_, N, r=.0018, seg=4, rot=(0, 0, ra))
+    lead = [(0, .052, .010), (0, .068, .010), (.004, .090, .004), (.03, .118, .0034), (.02, .150, .0034), (-.05, .148, .0034), (-.11, .10, .0034), (-.18, .07, .0034)]
+    tube([rp(*p) for p in lead], .0024, 'cable', N, 10)
     # mug, saucer of nothing, slide boxes, reading glasses
     lathe([(0, .004), (.030, .004), (.037, .0), (.0395, .010), (.0395, .088), (.0375, .090), (.0355, .088), (.0355, .012), (0, .010)], 'mug', (PX - .245, PY - .17, .727), N, 40)
     tube([(PX - .282, PY - .182, .745), (PX - .302, PY - .188, .750), (PX - .312, PY - .191, .770), (PX - .302, PY - .188, .795), (PX - .282, PY - .182, .800)], .0045, 'mug', N, 8)
     lathe([(0, 0), (.0352, 0)], 'dark', (PX - .245, PY - .17, .727 + .066), N, 32)
-    box((PX + .245, PY - .155, .727 + .022), (.115, .066, .044), 'card', N, r=.0015, rot=(0, 0, .3)); box((PX + .243, PY - .150, .727 + .066), (.115, .066, .044), 'card', N, r=.0015, rot=(0, 0, .12))
+    for z, r, m_ in ((0, .3, 'case'), (.0452, .12, 'case')):  # slide boxes: a tray, a lid that comes a third of the way down, a gummed label on the end
+        c = Matrix.Translation((PX + .245, PY - .155, .727 + z)) @ Matrix.Rotation(r, 4, 'Z'); cp = lambda x, y, h: tuple(c @ Vector((x, y, h)))
+        box(cp(0, 0, .016), (.1128, .0640, .032), m_, N, r=.0016, seg=3, rot=(0, 0, r)); box(cp(0, 0, .0352), (.1160, .0672, .0184), m_, N, r=.0022, seg=4, rot=(0, 0, r))
+        box(cp(0, -.0337, .0350), (.050, .0008, .0120), 'mount', N, r=.0003, seg=1, rot=(0, 0, r)); box(cp(0, 0, .0447), (.082, .046, .0008), m_, N, r=.0004, seg=1, rot=(0, 0, r))
     # popcorn, unfinished
     bx, by, bz = -1.36, .60, .475
     lathe([(0, 0), (.05, 0), (.10, .035), (.125, .085), (.121, .086), (.096, .038), (.04, .008), (0, .006)], 'pot', (bx, by, bz), N, 44)
@@ -313,34 +380,31 @@ def projector():
 
 
 def cat():
-    """Curled up, back to the lens. Metaballs give the soft joins; the page grows the fur."""
-    cx, cy = .22, 1.18; mb = bpy.data.metaballs.new('cat'); mb.resolution = .013; mb.render_resolution = .013; mb.threshold = .32
-    o = bpy.data.objects.new('cat', mb); bpy.context.collection.objects.link(o)
-    def el(x, y, z, r, sx=1, sy=1, sz=1, rz=0):
-        e = mb.elements.new(type='ELLIPSOID'); e.co = (x, y, z); e.radius = r * 1.5; e.size_x, e.size_y, e.size_z = sx, sy, sz; e.rotation = Matrix.Rotation(rz, 3, 'Z').to_quaternion(); e.stiffness = 3
-    # spine runs round an arc open towards the screen
-    for a, rad, r, z in ((205, .115, .074, .072), (232, .122, .088, .086), (260, .124, .094, .094), (288, .122, .092, .092), (316, .118, .085, .084), (342, .112, .076, .074)):
-        t = math.radians(a); el(math.cos(t) * rad, math.sin(t) * rad * .92, z, r, 1.0, .92, .95, t)
-    el(-.118, .012, .064, .078, 1.0, 1.12, .92, .3)           # haunch
-    el(.112, .040, .060, .058, .95, 1.1, .9, -.4)             # shoulder
-    el(.066, .094, .060, .050, 1.1, .92, .88, .5)             # head, chin on paws
-    el(.024, .116, .045, .024, 1.1, .9, .8, .3)               # muzzle
-    el(0, 0, .045, .075, 1.2, 1.1, .6)
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
-    c = bpy.data.objects.new('cat', me); bpy.context.collection.objects.link(c); me.materials.clear(); me.materials.append(mat('cat'))
-    for v in me.vertices: v.co.z = max(v.co.z, .004)
-    parts = [c]
-    pts = []
-    for k in range(15):
-        t = math.radians(196 - k * 9.5 + 0); r = .196 - .0009 * k * k * .5; pts.append((math.cos(t) * r * 1.02, math.sin(t) * r * .95 + .01, .030 - .0008 * k))
-    parts.append(tube(pts, .021, 'cat', 'near', 12, taper=lambda t: 1.05 - .45 * t ** 2)); ATLAS['near'].pop()
-    for s, a in ((-1, .9), (1, .15)):
-        vs = [(-.024, 0, 0), (.024, 0, 0), (.013, .004, .026), (0, .007, .046), (-.013, .004, .026), (0, -.013, .004), (0, -.009, .022)]
-        fs = [(0, 5, 6, 4), (5, 1, 2, 6), (4, 6, 3), (6, 2, 3), (1, 0, 4, 2), (4, 3, 2)]
-        e = add('ear', vs, fs, 'cat', 'near', (.066 + s * .027 * math.cos(.5), .094 + s * .027 * math.sin(.5) - .004, .098), (.15, s * .28, .5), 180); ATLAS['near'].pop()
-        sb = e.modifiers.new('s', 'SUBSURF'); sb.levels = sb.render_levels = 2; parts.append(e)
-    bake_mods(parts); join(parts, 'cat'); c = parts[0]; c.location = (cx, cy, .035); c.rotation_euler = (0, 0, .15); c.scale = (1.12,) * 3
-    d = c.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 5200 / max(1, len(c.data.polygons))); bake_mods([c]); shade(c, 180); ATLAS['near'].append(c)
+    """Nobody is on the rug. A round cushion still has the dent in it, and the wool leads out of the picture."""
+    cx, cy = .22, 1.18; rows, seg = 26, 72; R0 = .225; H = .052; vs = []; fs = []
+    for i in range(rows + 1):
+        t = i / rows * math.pi; k = math.sin(t) ** .62; h = math.cos(t)
+        for j in range(seg):
+            a = 2 * math.pi * j / seg; r = R0 * k * (1 + .010 * math.sin(a * 3 + 1)); x, y = r * math.cos(a), r * math.sin(a); z = H * (abs(h) ** .8) * (1 if h > 0 else -1)
+            if h > 0:
+                d = math.hypot((x + .012) / .150, (y - .018) / .118); z -= .044 * math.exp(-d ** 2.6)                       # where it slept
+                d2 = math.hypot((x - .105) / .045, (y + .082) / .036); z -= .014 * math.exp(-d2 ** 2)                       # where it pushed off
+                f = math.atan2(y - .018, x + .012); z += .0045 * math.sin(f * 7 + 2 * math.sin(f * 2)) * math.exp(-((d - 1.15) / .42) ** 2)  # cloth gathered round the dent
+                z += noise.noise(Vector((x * 16, y * 16, 2))) * .004
+            vs.append((x, y, z))
+    for i in range(rows):
+        for j in range(seg): a, b2 = i * seg + j, i * seg + (j + 1) % seg; fs.append((a, a + seg, b2 + seg, b2))
+    o = add('nest', vs, fs, 'nest', 'near', (cx, cy, .062), (0, 0, .3), 180); bm_clean(o); shade(o, 180)
+    tube([(cx + (R0 + .001) * math.cos(t * .1257) * (1 + .010 * math.sin((t * .1257 - .3) * 3 + 1)), cy + (R0 + .001) * math.sin(t * .1257) * (1 + .010 * math.sin((t * .1257 - .3) * 3 + 1)), .062) for t in range(50)], .0045, 'nest', 'near', 8, closed=True)
+    # wool: the ball, wound in five directions, and the end that somebody ran off with
+    bx, by, br = cx + .335, cy - .10, .034; pts = []
+    for w in range(9):
+        ax = Vector((math.sin(w * 2.3), math.cos(w * 1.7), math.sin(w * 1.1 + .6))).normalized(); u = ax.orthogonal().normalized(); v = ax.cross(u)
+        for k in range(66):
+            t = k / 11 * 2 * math.pi; lat = (k / 66 - .5) * 1.25; p = (u * math.cos(t) + v * math.sin(t)) * math.cos(lat) + ax * math.sin(lat); pts.append(Vector((bx, by, .012 + br)) + p * (br + .0008 * math.sin(k * 1.9 + w)))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=16, radius=br * .985, location=(bx, by, .012 + br)); core = bpy.context.object; core.data.materials.append(mat('wool')); ATLAS['near'].append(core); shade(core, 180)
+    tube(pts, .0017, 'wool', 'near', 4, res=2)
+    tube([(bx + .03, by - .012, .016), (bx + .08, by - .05, .031), (bx + .16, by - .03, .032), (bx + .20, by + .06, .032), (bx + .13, by + .10, .032), (bx + .12, by + .02, .034), (bx + .26, by - .06, .032), (bx + .42, by - .12, .031), (bx + .62, by - .05, .030), (bx + .80, by - .16, .012), (bx + 1.05, by - .30, .003), (bx + 1.5, by - .7, .003)], .0017, 'wool', 'near', 6)
 
 
 def bake_mods(obs):
@@ -430,7 +494,7 @@ def bake(obs):
     s.render.bake.use_pass_direct = s.render.bake.use_pass_indirect = True; s.render.bake.use_pass_color = False; s.render.bake.margin = 6; s.cycles.use_denoising = False
     meta = {}
     for name, o in obs.items():
-        size = (1536 if name == 'room' else 1024) // (3 if LOW else 1); s.cycles.samples = 48 if LOW else 320
+        size = 1536 // (3 if LOW else 1); s.cycles.samples = 48 if LOW else 320
         im = bpy.data.images.new('lm', size, size, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
         for m in MATS.values():
             t = m.node_tree.nodes.get('bk') or m.node_tree.nodes.new('ShaderNodeTexImage'); t.name = 'bk'; t.image = im; m.node_tree.nodes.active = t

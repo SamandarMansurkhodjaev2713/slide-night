@@ -43,14 +43,15 @@ export function mountGeometry(): BufferGeometry {
 }
 
 /** What somebody wrote on it: a number, a stamped date, a caption in pencil. */
-export function mountPrint(number: string, stamp: string, note: string): CanvasTexture {
+export function mountPrint(number: string, stamp: string, note: string, size = 512): CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = c.height = 512;
+  c.width = c.height = size;
   const g = c.getContext('2d');
   if (g) {
+    g.scale(size / 512, size / 512);
     g.fillStyle = '#e4dcc9';
     g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 900; i++) {
       g.fillStyle = `rgba(${i % 2 ? '120,96,60' : '255,250,238'},${Math.random() * 0.09})`;
       g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 7, 1);
     }
@@ -112,7 +113,12 @@ void main() {
   float open = mix(.10, 1., smoothstep(${(MOUNT.side / 2 - 0.013).toFixed(4)}, ${(MOUNT.side / 2).toFixed(4)}, vQ.y)); open = mix(open, 1., uPicked);
   vec3 L = uSlot - vP; float l = length(L);
   vec3 E = zones(vP, N, .25) * open + uLamp * (.18 + .30 * max(0., N.y) + .14 * max(0., -N.x)) * open + uMoon * .012 * open;
+  // What comes back off the walls and the ceiling, whichever way the cardboard faces.
+  E += (zones(vP, vec3(0., .3, -.954), .4) * .20 + uLamp * .06) * (.35 + .65 * open);
   E += uLeak * .010 / (l * l * 40. + .02) * max(0., dot(N, L / l) + .3);
+  // Held up over the open gate: the lamp reaches the cardboard from below and glows through round the window.
+  vec2 w = max(abs(vQ.xy) - vec2(.0174, .0116), 0.);
+  E += uPicked * uLeak * (.0062 / (l * l + .012) + .16 * exp(-dot(w, w) * 60000.) + .03);
   frag = vec4(a * E + .03 * mirror(vP, reflect(-V, N), .5) * open, 1.);
 }`;
 

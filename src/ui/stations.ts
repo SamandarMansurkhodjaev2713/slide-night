@@ -1,7 +1,7 @@
 import type { Machine } from '../audio/machine';
 import type { Evening } from '../scene';
 import { indexOf } from '../state/deck';
-import { $, $$, calm, strings } from './dom';
+import { $, $$, calm, onLanguage, strings } from './dom';
 
 export interface Path {
   current(): number;
@@ -15,22 +15,26 @@ export interface Path {
 export function stations(scene: () => Evening | null, machine: Machine): Path {
   const slots = $$('.slot');
   const root = document.documentElement;
+  // Measured when the layout changes, never while it scrolls.
+  let tops: number[] = [];
+  let tall = innerHeight;
+  const measure = (): void => {
+    tall = innerHeight;
+    tops = slots.map((s) => s.offsetTop);
+    tops.push(document.documentElement.scrollHeight);
+  };
+  new ResizeObserver(measure).observe(document.body);
+  addEventListener('resize', measure);
+  measure();
   const current = (): number => {
-    const middle = innerHeight / 2;
+    const middle = scrollY + tall / 2;
     let best = 0;
-    slots.forEach((s, i) => {
-      if (s.getBoundingClientRect().top <= middle) best = i;
-    });
+    for (let i = 0; i < slots.length; i++) if ((tops[i] ?? 0) <= middle) best = i;
     return best;
   };
   const to = (i: number, now = false): void => {
-    const s = slots[i];
-    if (!s) return;
-    const smooth = !now && !calm.matches;
-    scrollTo({
-      top: s.getBoundingClientRect().top + scrollY,
-      behavior: smooth ? 'smooth' : 'instant',
-    });
+    if (!slots[i]) return;
+    scrollTo({ top: tops[i] ?? 0, behavior: now || calm.matches ? 'instant' : 'smooth' });
   };
   const show = (index: number): void => {
     slots.forEach((s, i) => s.classList.toggle('on', i === index));
@@ -46,30 +50,24 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
   };
 
   const attach = (): void => {
-    let ticking = false;
     let known = scene()?.index ?? 0;
+    // Scroll events come at most once a frame, so there is nothing to throttle.
     const read = (): void => {
-      ticking = false;
       const e = scene();
       if (!e) return;
       const i = current();
-      const r = slots[i]?.getBoundingClientRect();
-      if (r) e.progress = Math.min(1, Math.max(0, (innerHeight / 2 - r.top) / r.height));
+      const from = tops[i] ?? 0;
+      const share = (scrollY + tall / 2 - from) / Math.max(1, (tops[i + 1] ?? from) - from);
+      e.progress = Math.min(1, Math.max(0, share));
       if (i === known) return;
       known = i;
       e.lights(null);
       e.go(i);
       label();
     };
-    addEventListener(
-      'scroll',
-      () => {
-        if (!ticking) requestAnimationFrame(read);
-        ticking = true;
-      },
-      { passive: true },
-    );
+    addEventListener('scroll', read, { passive: true });
     read();
+    onLanguage(label);
 
     // Tab walks through every slide, seen or not: bring the slide along.
     for (const [i, s] of slots.entries())
@@ -109,6 +107,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
       wipe.setAttribute('aria-valuetext', `${wipe.value}${strings.cleaned}`);
     };
     wipe?.addEventListener('input', clean);
+    onLanguage(clean);
     clean();
     hand(scene, machine);
   };

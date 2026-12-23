@@ -1,9 +1,11 @@
-import { TextureLoader, SRGBColorSpace } from 'three';
+import { CanvasTexture, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import type { Machine } from './audio/machine';
 import type { Quality } from './gl/post';
 import type { ShotName } from './gl/shots';
 import type { Source } from './gl/slides';
-import { type Label, Stage } from './gl/stage';
+import { drawCard } from './gl/slides';
+import { Stage } from './gl/stage';
+import type { Label } from './gl/tray';
 import { Cycle } from './motion/cycle';
 import { DECK, indexOf, type Station } from './state/deck';
 import type { Strings } from './ui/dom';
@@ -13,20 +15,28 @@ export interface Options {
   strings: Strings;
   machine: Machine;
   still: boolean;
-  /** The lamp has already warmed up once in this tab. */
-  warm: boolean;
   start: number;
   price: string;
+  /** The long opening ends on the first frame of the page; seen once a visit. */
+  long: boolean;
   /** Called in the dark, when the slide and the camera change. */
   onSwap: (index: number) => void;
 }
 
-const BIG: Quality = { ratio: 1.25, samples: 4, taps: 28, steps: 22, motes: 1100, shells: 24 };
+const BIG: Quality = { ratio: 1.5, samples: 2, taps: 28, steps: 22, motes: 1100, shells: 24 };
 const SMALL: Quality = { ratio: 1.75, samples: 2, taps: 14, steps: 14, motes: 420, shells: 14 };
 const YOURS = indexOf('yours');
 const PRICE = indexOf('price');
 const CAT = indexOf('cat');
 const LIGHTS = indexOf('lights');
+
+/** What is written on the twelve mounts, in the language of the page. */
+const captions = ({ slots, stamps }: Strings): Label[] =>
+  DECK.map((d, i) => ({
+    number: String(i + 1),
+    stamp: d.id === 'snow' ? stamps.winter : 'film' in d.slide ? stamps.summer : '',
+    note: slots[i]?.[1] ?? '',
+  }));
 
 /** Runs the evening: one loop, one projector, whoever is watching. */
 export class Evening {
@@ -35,16 +45,19 @@ export class Evening {
   private photos = 0;
   private price: string;
   private override: { shot: ShotName; source: Source } | null = null;
-  private menu = false;
   private lit: boolean | null = null;
   private last = 0;
   private raf = 0;
   private busyUntil = 0;
-  private cost = 0;
+  private late = 0;
+  private checked = 0;
   private frames = 0;
-  private scale = 1;
-  private warmth: number;
-  private thumbs = false;
+  /** Seconds since the switch was pressed, and how long the opening lasts. */
+  private opening = 0;
+  private readonly length: number;
+  private haste = 1;
+  private inTheDark: (() => void) | null = null;
+  private fanned = false;
   private walked = false;
   private burning = false;
   private dead = false;
@@ -54,13 +67,10 @@ export class Evening {
     private readonly o: Options,
   ) {
     this.price = o.price;
-    this.warmth = o.warm || o.still ? 1 : 0;
+    this.length = o.still ? 0 : o.long ? 2.4 : 0.48;
     this.cycle = new Cycle(
       (i) => this.swap(i),
-      (what) => {
-        o.machine.play(what);
-        if (what === 'land') stage.flick();
-      },
+      (what) => o.machine.play(what),
       o.still,
     );
     stage.still = o.still;
@@ -69,20 +79,20 @@ export class Evening {
   static async open(o: Options): Promise<Evening> {
     const small =
       Math.min(innerWidth, innerHeight) < 700 && matchMedia('(pointer: coarse)').matches;
-    const { slots, stamps } = o.strings;
-    const labels = DECK.map((d, i): Label => ({
-      number: String(i + 1),
-      stamp: d.id === 'snow' ? stamps.winter : 'film' in d.slide ? stamps.summer : '',
-      note: slots[i]?.[1] ?? '',
-    }));
     await Promise.all([
       document.fonts.load('700 30px Overpass', 'aбя'),
       document.fonts.load('80px Chango', 'a'),
     ]).catch(() => undefined);
-    const stage = await Stage.create(o.canvas, o.strings.root, small ? SMALL : BIG, small, labels);
+    const stage = await Stage.create(
+      o.canvas,
+      o.strings.root,
+      small ? SMALL : BIG,
+      small,
+      captions(o.strings),
+    );
     const evening = new Evening(stage, o);
     evening.resize();
-    await stage.warm();
+    await stage.warm(evening.cycle);
     return evening;
   }
 
@@ -93,7 +103,13 @@ export class Evening {
       return { key: `photo-${this.photos}`, picture: this.sheet(this.photo) };
     if ('film' in s.slide) {
       const url = `${this.o.strings.root}slides/${s.slide.film}.webp`;
-      return { key: s.id, url, focal: s.focal ?? 0.5, aged: s.id === 'washing' };
+      return {
+        key: s.id,
+        url,
+        focal: s.focal ?? 0.5,
+        aged: s.id === 'washing',
+        whole: s.id === 'tent',
+      };
     }
     const text = {
       title: 'Slide Night',
@@ -129,6 +145,8 @@ export class Evening {
   }
 
   private async swap(i: number): Promise<void> {
+    this.inTheDark?.();
+    this.inTheDark = null;
     this.o.onSwap(i);
     this.stage.bulb = this.bulb(i);
     await this.load(i);
@@ -136,7 +154,7 @@ export class Evening {
 
   private async load(i: number): Promise<void> {
     const source = this.override?.source ?? this.source(i);
-    this.stage.cut(this.menu ? 'menu' : (this.override?.shot ?? (DECK[i] ?? DECK[0]).id));
+    this.stage.cut(this.override?.shot ?? (DECK[i] ?? DECK[0]).id);
     const slide = await this.stage.slides.get(source);
     if (i !== this.cycle.index) return;
     this.stage.show(slide);
@@ -145,7 +163,8 @@ export class Evening {
     if (i === CAT && !this.walked) {
       this.walked = true;
       setTimeout(() => {
-        if (this.cycle.index === CAT) this.stage.hand.walk();
+        if (this.cycle.index !== CAT) return;
+        this.stage.hand.walk();
         this.wake(9000);
       }, 2600);
     }
@@ -164,8 +183,31 @@ export class Evening {
   async begin(): Promise<void> {
     this.cycle.start(this.o.start);
     await this.swap(this.o.start);
+    if (this.length > 1) this.stage.arrive = 0;
     this.o.machine.play('switch');
-    this.wake(4000);
+    this.wake(4500);
+  }
+
+  /** Whoever cannot wait gets the first frame at once. */
+  hurry(): void {
+    this.haste = 14;
+  }
+
+  /** The slide is taken out and put back the other way round; the words change while it is out. */
+  turnOver(apply: () => void): void {
+    let done = false;
+    const once = (): void => {
+      if (done) return;
+      done = true;
+      apply();
+      this.stage.relabel(captions(this.o.strings));
+    };
+    this.inTheDark = once;
+    this.hurry();
+    this.cycle.turnOver();
+    // A hidden or struggling page must still change its language.
+    setTimeout(once, 900);
+    this.wake(3500);
   }
 
   go(i: number): void {
@@ -200,7 +242,7 @@ export class Evening {
 
   setPrice(text: string): void {
     this.price = text;
-    if (this.cycle.index === PRICE && !this.override) void this.load(PRICE);
+    if (this.cycle.index === PRICE && this.cycle.steady && !this.override) void this.load(PRICE);
     this.wake(400);
   }
 
@@ -226,27 +268,42 @@ export class Evening {
   }
 
   openMenu(open: boolean): void {
-    this.menu = open;
-    this.stage.cut(open ? 'menu' : (this.override?.shot ?? (DECK[this.cycle.index] ?? DECK[0]).id));
-    this.stage.tray.pick(-1);
-    if (open && !this.thumbs) {
-      this.thumbs = true;
-      const loader = new TextureLoader();
-      DECK.forEach((s, i) => {
-        if (!('film' in s.slide)) return;
-        loader.load(`${this.o.strings.root}slides/small/${s.slide.film}.webp`, (t) => {
-          t.colorSpace = SRGBColorSpace;
-          this.stage.tray.thumb(i, t);
-          this.wake(300);
-        });
-      });
+    this.stage.open = open;
+    if (!open) this.stage.tray.picked = -1;
+    if (open) this.hurry();
+    this.wake(1600);
+  }
+
+  /** Small copies of all twelve, so the fan has something to show. Fetched when the page has nothing better to do. */
+  async thumbs(): Promise<void> {
+    if (this.fanned) return;
+    this.fanned = true;
+    const loader = new TextureLoader();
+    for (const [i, s] of DECK.entries()) {
+      const source = this.source(i);
+      let t: Texture;
+      if ('film' in s.slide)
+        t = await loader.loadAsync(`${this.o.strings.root}slides/small/${s.slide.film}.webp`);
+      else if ('card' in source) {
+        const big = drawCard(source.card, source.text, false);
+        const small = document.createElement('canvas');
+        [small.width, small.height] = [192, 128];
+        small.getContext('2d')?.drawImage(big, 0, 0, 192, 128);
+        t = new CanvasTexture(small);
+      } else continue;
+      t.colorSpace = SRGBColorSpace;
+      this.stage.thumb(i, t);
+      await new Promise((ok) => setTimeout(ok, 40));
     }
-    this.wake(1500);
   }
 
   pick(i: number): void {
-    this.stage.tray.pick(i);
+    this.stage.tray.picked = i;
     this.wake(900);
+  }
+
+  under(x: number, y: number): number {
+    return this.stage.under(x, y);
   }
 
   point(x: number, y: number, hand: boolean): void {
@@ -283,7 +340,8 @@ export class Evening {
 
   private readonly tick = (now: number): void => {
     this.raf = 0;
-    const busy = now < this.busyUntil || !this.cycle.resting || this.warmth < 1;
+    const waiting = this.opening < this.length;
+    const busy = now < this.busyUntil || !this.cycle.resting || waiting || this.stage.moving;
     if (this.o.still && !busy) return;
     this.raf = requestAnimationFrame(this.tick);
     // At rest only dust moves: twenty-four pictures a second are enough for dust.
@@ -291,28 +349,40 @@ export class Evening {
     const gap = now - this.last;
     const dt = Math.min(0.05, Math.max(0, gap) / 1000);
     this.last = now;
-    if (busy) this.measure(gap);
-    if (this.warmth < 1) this.warmth = Math.min(1, this.warmth + dt / 1.1);
-    const w = this.warmth;
-    // A cold filament: a dull red start, one flicker while the current settles, then full light.
-    this.stage.lamp = w >= 1 ? 1 : w ** 2.2 * (w > 0.42 && w < 0.5 ? 0.55 : 1);
+    if (busy) this.measure(gap, now);
     if (this.burning && !this.o.still)
       this.stage.burn = Math.min(0.72, this.stage.burn + dt * (0.035 + this.stage.burn * 0.12));
     this.cycle.update(dt);
+    if (waiting) this.unlock(dt);
     this.stage.frame(dt, this.cycle);
   };
 
-  /** Every forty working frames: if they were expensive, soften the picture a little. */
-  private measure(gap: number): void {
+  /** Click, the filament warms, a patch of colour on the wall, somebody's fingers on the lens. */
+  private unlock(dt: number): void {
+    this.opening = Math.min(this.length, this.opening + dt * this.haste);
+    const long = this.length > 1;
+    const t = this.opening;
+    const heat = Math.min(1, Math.max(0, (t - (long ? 0.14 : 0)) / (long ? 1.05 : 0.3)));
+    // One flicker while the current settles.
+    this.stage.lamp = heat >= 1 ? 1 : heat ** 1.7 * (heat > 0.3 && heat < 0.38 ? 0.45 : 1);
+    this.stage.arrive = long ? Math.min(1, Math.max(0, (t - 0.25) / 2.1)) : 1;
+    const k = Math.min(1, Math.max(0, long ? (t - 0.45) / 1.6 : t / this.length));
+    // Turned too far, turned back, a little too far again, there.
+    this.cycle.hold((long ? 4 : 0.8) * (1 - k) ** 2 * Math.cos(k * k * 7.5));
+  }
+
+  /** Every two working seconds: if the slower frames were too slow, draw a little less sharp from now on. */
+  private measure(gap: number, now: number): void {
     if (gap > 200) return;
-    this.cost += gap;
-    if (++this.frames < 40) return;
-    const mean = this.cost / this.frames;
-    this.cost = this.frames = 0;
-    if (mean > 21 && this.scale > 0.5) {
-      this.scale *= 0.82;
-      this.stage.ease(this.scale);
-    }
+    this.frames++;
+    if (gap > 21) this.late++;
+    if (now - this.checked < 2000) return;
+    const share = this.late / this.frames;
+    const { stage } = this;
+    if (share > 0.12) stage.sharp = Math.max(0.6, stage.sharp * 0.88);
+    else if (share < 0.01 && stage.sharp < 1) stage.sharp = Math.min(1, stage.sharp * 1.05);
+    this.checked = now;
+    this.frames = this.late = 0;
   }
 
   get memory() {

@@ -1,0 +1,97 @@
+import { type PerspectiveCamera, Vector3 } from 'three';
+import type { Shot } from './shots';
+
+/** Critically damped: can be turned round halfway without a jolt. */
+export class Glide {
+  value = 0;
+  private speed = 0;
+
+  step(goal: number, rate: number, dt: number): void {
+    const gap = this.value - goal;
+    const push = (this.speed + rate * gap) * dt;
+    const fade = Math.exp(-rate * dt);
+    this.speed = (this.speed - rate * push) * fade;
+    this.value = goal + (gap + push) * fade;
+    if (Math.abs(this.value - goal) < 0.0004 && Math.abs(this.speed) < 0.004) {
+      this.value = goal;
+      this.speed = 0;
+    }
+  }
+}
+
+export const smooth = (k: number): number => {
+  const x = Math.min(1, Math.max(0, k));
+  return x * x * x * (x * (x * 6 - 15) + 10);
+};
+
+const UP = new Vector3(0, 1, 0);
+
+/** Where the camera is this very frame: a shot, or somewhere on the way between two. */
+export class View {
+  readonly eye = new Vector3();
+  readonly at = new Vector3();
+  private readonly side = new Vector3();
+  private readonly other = new Vector3();
+  private readonly shift: [number, number] = [0, 0];
+  private fov = 40;
+  focal = 1;
+  aperture = 0;
+  exposure = 1;
+  air = 1;
+
+  set(shot: Shot, push: number): void {
+    this.eye.set(...shot.eye);
+    this.eye.x += shot.push[0] * push;
+    this.eye.y += shot.push[1] * push;
+    this.eye.z += shot.push[2] * push;
+    this.at.set(...shot.at);
+    this.fov = shot.fov;
+    this.shift[0] = shot.shift[0];
+    this.shift[1] = shot.shift[1];
+    this.focal = shot.focal;
+    this.aperture = shot.aperture;
+    this.exposure = shot.exposure ?? 1;
+    this.air = shot.air ?? 1;
+  }
+
+  /** Go k of the way to another shot, rising a little so as not to fly through the sofa. */
+  towards(shot: Shot, k: number, rise: number): void {
+    const mix = (a: number, b: number): number => a + (b - a) * k;
+    this.eye.lerp(this.other.set(...shot.eye), k);
+    this.eye.y += Math.sin(k * Math.PI) * rise;
+    this.at.lerp(this.other.set(...shot.at), k);
+    this.fov = mix(this.fov, shot.fov);
+    this.shift[0] = mix(this.shift[0], shot.shift[0]);
+    this.shift[1] = mix(this.shift[1], shot.shift[1]);
+    this.focal = mix(this.focal, shot.focal);
+    this.aperture = mix(this.aperture, shot.aperture);
+    this.exposure = mix(this.exposure, shot.exposure ?? 1);
+    this.air = mix(this.air, shot.air ?? 1);
+  }
+
+  /** Lean sideways and up without changing what the camera looks at. */
+  lean(x: number, y: number): void {
+    this.side.subVectors(this.at, this.eye).cross(UP).normalize();
+    this.eye.addScaledVector(this.side, x);
+    this.eye.y += y;
+  }
+
+  apply(camera: PerspectiveCamera, aspect: number, reference: number, inside: boolean): void {
+    const half = Math.tan((this.fov * Math.PI) / 360);
+    // A narrower frame keeps the width of the shot, a wider one keeps the height.
+    const tan = aspect < reference ? (half * reference) / aspect : half;
+    camera.fov = (Math.atan(tan) * 360) / Math.PI;
+    camera.aspect = aspect;
+    camera.near = inside ? 0.004 : 0.03;
+    camera.far = inside ? 2 : 14;
+    camera.position.copy(this.eye);
+    camera.up.copy(UP);
+    camera.lookAt(this.at);
+    camera.updateProjectionMatrix();
+    const e = camera.projectionMatrix.elements;
+    e[8] = (e[8] ?? 0) - this.shift[0];
+    e[9] = (e[9] ?? 0) - this.shift[1];
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.updateMatrixWorld();
+  }
+}

@@ -48,6 +48,10 @@ export class Pass {
     if (slot) slot.value = value;
   }
 
+  compile(renderer: WebGLRenderer): Promise<unknown> {
+    return renderer.compileAsync(this.scene, eye);
+  }
+
   render(renderer: WebGLRenderer, target: WebGLRenderTarget | null): void {
     renderer.setRenderTarget(target);
     renderer.render(this.scene, eye);

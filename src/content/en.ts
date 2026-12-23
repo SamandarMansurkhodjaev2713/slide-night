@@ -1,6 +1,6 @@
 export const en = {
   lang: 'en' as 'en' | 'ru',
-  other: { label: 'Рус', name: 'Русская версия', lang: 'ru' },
+  other: { label: 'Русский', name: 'русская версия', lang: 'ru' },
   meta: {
     title: 'Slide Night. Your slides, back on the wall',
     description:
@@ -21,6 +21,7 @@ export const en = {
     next: 'Next slide',
     back: 'Previous slide',
     box: 'Send me a box',
+    told: 'The page is now in English',
   },
   /** Names in the magazine, and what is written on each mount. */
   slots: [
@@ -130,7 +131,7 @@ export const en = {
   lights: {
     h: 'That was the last one',
     p: 'Somebody always says there must be another box. If there is, post it to us.',
-    alt: 'The lights are on. A sofa, a cat on the rug, a projector, and a cardboard box for the slides.',
+    alt: 'The lights are on. A sofa, a cushion with a cat-sized dent in it, a projector, and a cardboard box for the slides.',
   },
   order: {
     h: 'Send me a box',

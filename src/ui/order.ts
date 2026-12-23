@@ -1,5 +1,5 @@
 import type { Evening } from '../scene';
-import { $, calm } from './dom';
+import { $, calm, onLanguage } from './dom';
 import type { Amount } from './price';
 
 type Field = 'name' | 'email' | 'address';
@@ -17,13 +17,14 @@ export function order(scene: () => Evening | null, amount: Amount): void {
   const button = $<HTMLButtonElement>('button[type="submit"]', form ?? document);
   const face = button?.firstElementChild as HTMLElement | null;
   if (!form || !done || !said || !button || !face) return;
-  const errors = JSON.parse(form.dataset['errors'] ?? '{}') as Record<Field, string>;
+  const errors = (): Record<Field, string> =>
+    JSON.parse(form.dataset['errors'] ?? '{}') as Record<Field, string>;
   const input = (f: Field): HTMLInputElement | null => $<HTMLInputElement>(`#${f}`, form);
   const check = (f: Field): boolean => {
     const e = input(f);
     const ok = RULES[f](e?.value.trim() ?? '');
     const note = $(`#${f}-error`, form);
-    if (note) note.textContent = ok ? '' : errors[f];
+    if (note) note.textContent = ok ? '' : errors()[f];
     e?.setAttribute('aria-invalid', String(!ok));
     return ok;
   };
@@ -32,6 +33,24 @@ export function order(scene: () => Evening | null, amount: Amount): void {
     input(f)?.addEventListener('input', () => {
       if (input(f)?.getAttribute('aria-invalid') === 'true') check(f);
     });
+
+  /** Writes out the finished label and returns the name on it. */
+  const tell = (): string => {
+    const name = input('name')?.value.trim() ?? '';
+    const w = amount.text();
+    const glass = $<HTMLInputElement>('#glass', form)?.checked;
+    said.textContent =
+      (form.dataset['done'] ?? '')
+        .replace('{n}', w.slides)
+        .replace('{price}', w.price)
+        .replace('{d}', String(w.days))
+        .replace('{name}', () => name) + (glass ? ` ${form.dataset['foam'] ?? ''}` : '');
+    return name;
+  };
+  onLanguage(() => {
+    if (!done.hidden) tell();
+    for (const f of fields) if (input(f)?.getAttribute('aria-invalid') === 'true') check(f);
+  });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -47,15 +66,7 @@ export function order(scene: () => Evening | null, amount: Amount): void {
       () => {
         button.removeAttribute('aria-busy');
         face.textContent = face.dataset['idle'] ?? '';
-        const name = input('name')?.value.trim() ?? '';
-        const w = amount.text();
-        const glass = $<HTMLInputElement>('#glass', form)?.checked;
-        said.textContent =
-          (form.dataset['done'] ?? '')
-            .replace('{n}', w.slides)
-            .replace('{price}', w.price)
-            .replace('{d}', String(w.days))
-            .replace('{name}', () => name) + (glass ? ` ${form.dataset['foam'] ?? ''}` : '');
+        const name = tell();
         form.hidden = true;
         done.hidden = false;
         done.focus({ preventScroll: true });

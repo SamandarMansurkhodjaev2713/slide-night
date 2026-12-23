@@ -3,7 +3,8 @@ import type { Evening } from './scene';
 import { indexOf } from './state/deck';
 import { euros } from './state/price';
 import { recall, remember } from './state/store';
-import { $, $$, calm, strings } from './ui/dom';
+import { $, $$, calm, onLanguage, strings } from './ui/dom';
+import { language } from './ui/language';
 import { magazine } from './ui/magazine';
 import { order } from './ui/order';
 import { price } from './ui/price';
@@ -21,16 +22,17 @@ const path = home ? stations(scene, machine) : null;
 if (home) yours(scene, strings);
 if (strings.page === 'order') order(scene, amount);
 magazine(scene, path);
+language(scene);
 
+const sound = (): void => {
+  for (const x of $$('[data-sound]')) {
+    x.textContent = strings.sound[machine.on ? 1 : 0];
+    x.setAttribute('aria-pressed', String(machine.on));
+  }
+};
 for (const b of $$('[data-sound]'))
-  b.addEventListener('click', () => {
-    void machine.toggle().then((on) => {
-      for (const x of $$('[data-sound]')) {
-        x.textContent = strings.sound[on ? 1 : 0];
-        x.setAttribute('aria-pressed', String(on));
-      }
-    });
-  });
+  b.addEventListener('click', () => void machine.toggle().then(sound));
+onLanguage(sound);
 
 document.addEventListener('visibilitychange', () => {
   machine.hush(document.hidden);
@@ -51,7 +53,7 @@ async function projector(): Promise<void> {
     strings,
     machine,
     still: calm.matches,
-    warm: recall('warm') === '1',
+    long: home && start === 0 && recall('seen') !== '1',
     start,
     price: euros(amount.value, strings.lang),
     onSwap: (i) => path?.show(i),
@@ -68,8 +70,12 @@ async function projector(): Promise<void> {
     evening.burn();
   }
   await evening.begin();
-  remember('warm', '1');
+  remember('seen', '1');
   root.classList.add('live');
+  // Whoever wants to get on is let through at once.
+  for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const)
+    addEventListener(e, () => evening?.hurry(), { once: true, passive: true });
+  setTimeout(() => void evening?.thumbs().catch(() => undefined), 2800);
   path?.attach();
   addEventListener('resize', () => evening?.resize());
   canvas.addEventListener('webglcontextlost', (e) => {

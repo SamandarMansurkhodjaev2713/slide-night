@@ -1,5 +1,12 @@
 /** Seconds. Measured against the thing itself: see docs/MOTION.md. */
-export const TIME = { up: 0.15, turn: 0.17, each: 0.03, fall: 0.112, fade: 0.2 } as const;
+export const TIME = {
+  up: 0.15,
+  turn: 0.17,
+  each: 0.03,
+  over: 0.3,
+  fall: 0.112,
+  fade: 0.2,
+} as const;
 
 type Phase = 'rest' | 'up' | 'dark' | 'down';
 
@@ -19,6 +26,8 @@ export class Cycle {
   /** Tremble of the mount after it lands. */
   settle = 0;
   index = 0;
+  /** Quarters of a turn made by a slide that is being put in the other way round, -1..1. */
+  over = 0;
   private phase: Phase = 'rest';
   private t = 0;
   private goal = 0;
@@ -27,6 +36,8 @@ export class Cycle {
   private sharp = 0;
   private popped = true;
   private ready = true;
+  private flip = false;
+  private again = false;
 
   constructor(
     /** Called in the dark. Resolves once the slide can be shown. */
@@ -49,6 +60,11 @@ export class Cycle {
     );
   }
 
+  /** Nothing mechanical is happening, whatever the lens is doing. */
+  get steady(): boolean {
+    return this.phase === 'rest';
+  }
+
   request(index: number): void {
     if (index === this.goal) return;
     this.goal = index;
@@ -68,9 +84,24 @@ export class Cycle {
   /** Same slot, new slide: the visitor has just put something else into it. */
   reload(): void {
     if (this.phase === 'rest') this.lift();
+    else this.again = true;
+  }
+
+  /** The same slide, taken out and put back the other way round. */
+  turnOver(): void {
+    this.flip = true;
+    this.reload();
+  }
+
+  /** Somebody else's hand is on the lens. */
+  hold(focus: number): void {
+    this.focus = focus;
+    this.speed = 0;
+    this.t = 0;
   }
 
   private lift(): void {
+    this.again = false;
     this.phase = 'up';
     this.t = 0;
     this.sound('lift');
@@ -86,13 +117,17 @@ export class Cycle {
       if (k === 1) this.dark();
     } else if (this.phase === 'dark') {
       const steps = Math.abs(this.index - this.from);
-      const span = TIME.turn + TIME.each * Math.min(8, steps);
+      const span = this.flip ? TIME.over : TIME.turn + TIME.each * Math.min(8, steps);
       const k = Math.min(1, this.t / span);
+      // Half a turn: edge on in the middle, where the caption changes, then the other face comes round.
+      if (this.flip) this.over = k < 0.5 ? k * 2 : k * 2 - 2;
       // A ratchet: quick start, one small bounce against the tooth.
       const e = 1 - Math.cos(k * Math.PI * 1.5) * Math.exp(-k * 5) * (1 - k);
       this.turn = this.from + (this.index - this.from) * Math.min(1.02, e);
       if (k === 1 && this.ready) {
         this.turn = this.index;
+        this.over = 0;
+        this.flip = false;
         if (this.goal !== this.index) this.dark();
         else {
           this.phase = 'down';
@@ -111,7 +146,7 @@ export class Cycle {
         this.popped = false;
         this.settle = 1;
         this.sound('land');
-        if (this.goal !== this.index) this.lift();
+        if (this.goal !== this.index || this.again) this.lift();
       }
     }
     this.settle *= Math.exp(-dt * 9);
@@ -164,7 +199,11 @@ export class Cycle {
     } else if (this.phase === 'down') {
       this.drop = 1;
       this.shutter = k;
-      if (k === 1) this.phase = 'rest';
+      if (k === 1) {
+        this.phase = 'rest';
+        this.flip = false;
+        if (this.goal !== this.index || this.again) this.lift();
+      }
     }
   }
 }

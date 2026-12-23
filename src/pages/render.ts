@@ -33,14 +33,14 @@ function header(c: Context): string {
 <header class="top">
 <a class="word" href="${home ? '#title' : './'}">Slide Night</a>
 <div class="tools">
-<button type="button" class="tool" data-menu aria-haspopup="dialog">${t.nav.menu}</button>
+<button type="button" class="tool" data-menu aria-haspopup="dialog" aria-expanded="false">${t.nav.menu}</button>
 ${home ? `<button type="button" class="tool wide" data-lights aria-pressed="false">${t.nav.lightsOn}</button>` : ''}
 <button type="button" class="tool wide" data-sound aria-pressed="false">${t.nav.soundOff}</button>
 ${language(c)}
 </div>
 </header>
 <dialog class="magazine" aria-label="${t.nav.menuTitle}">
-<ol>${DECK.map((s, i) => `<li><a href="${link(s.id)}" data-pick="${i}"><b>${i + 1}</b><span>${t.slots[i]?.[0] ?? ''}</span></a></li>`).join('')}<li><a href="order.html" data-pick="-1"><b>€</b><span>${t.nav.box}</span></a></li></ol>
+<ol>${DECK.map((s, i) => `<li style="--i:${i}"><a href="${link(s.id)}" data-pick="${i}"><b>${i + 1}</b><span>${t.slots[i]?.[0] ?? ''}</span></a></li>`).join('')}<li style="--i:12"><a href="order.html" data-pick="-1"><b>€</b><span>${t.nav.box}</span></a></li></ol>
 <div class="below">
 <button type="button" class="tool" data-sound aria-pressed="false">${t.nav.soundOff}</button>
 <button type="button" class="tool" data-close>${t.nav.close}</button>
@@ -141,6 +141,7 @@ export function render(html: string, t: Content, page: Page): string {
     cleaned: t.washing.value,
     dark: t.yours.dark,
     broken: t.yours.broken,
+    told: t.nav.told,
   };
   const head = `<meta charset="utf-8">
 <script>${CHOOSE}</script>

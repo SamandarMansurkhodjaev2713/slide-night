@@ -18,7 +18,7 @@ export interface Slide {
 }
 
 export type Source =
-  | { key: string; url: string; focal: number; aged?: boolean }
+  | { key: string; url: string; focal: number; aged?: boolean; whole?: boolean }
   | { key: string; card: Card; text: string }
   | { key: string; picture: HTMLCanvasElement };
 
@@ -30,6 +30,7 @@ function measure(
   size: [number, number],
   crop: Slide['crop'],
   aged: boolean,
+  upended: boolean,
 ): { zones: Color[]; faded: Color[] | null } {
   const c = document.createElement('canvas');
   c.width = 30;
@@ -37,6 +38,7 @@ function measure(
   const g = c.getContext('2d', { willReadFrequently: true });
   const zones = Array.from({ length: 6 }, () => new Color(0, 0, 0));
   if (!g) return { zones, faded: null };
+  if (upended) g.setTransform(1, 0, 0, -1, 0, 20);
   g.drawImage(image, crop[0] * size[0], 0, crop[2] * size[0], size[1], 0, 0, 30, 20);
   const d = g.getImageData(0, 0, 30, 20).data;
   for (let i = 0; i < 600; i++) {
@@ -64,6 +66,26 @@ function fit(g: CanvasRenderingContext2D, text: string, face: string, width: num
   return size;
 }
 
+type Part = [number, number, number, number];
+/** All seven films are this size. */
+const FILM = [1536, 1024] as const;
+
+/** Decoded away from the page, so that nothing waits for it. */
+async function decode(url: string, part: Part | null): Promise<ImageBitmap | HTMLImageElement> {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`slide ${answer.status}`);
+  const film = await answer.blob();
+  try {
+    const how = { imageOrientation: 'flipY', premultiplyAlpha: 'none' } as const;
+    return await (part ? createImageBitmap(film, ...part, how) : createImageBitmap(film, how));
+  } catch {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  }
+}
+
 const FACE = 'Chango, "Seymour One", sans-serif';
 
 /** Letters cut out of cream paper and photographed on coloured board, the way titles used to be made. */
@@ -88,22 +110,30 @@ function letters(
   at(2, 3, 2, 'rgba(10,4,20,.55)');
 }
 
-function paper(g: CanvasRenderingContext2D, w: number, h: number, amount: number): void {
-  for (let i = 0; i < 5200; i++) {
-    g.fillStyle =
-      i % 2
-        ? `rgba(255,246,226,${Math.random() * amount})`
-        : `rgba(12,4,0,${Math.random() * amount})`;
-    g.fillRect(
-      Math.random() * w,
-      Math.random() * h,
-      1 + Math.random() * 2.4,
-      1 + Math.random() * 2.4,
-    );
+let fibres: HTMLCanvasElement | null = null;
+/** Fibres in the board. Scattered once, then laid under every card. */
+function paper(g: CanvasRenderingContext2D, w: number, h: number): void {
+  if (!fibres) {
+    fibres = document.createElement('canvas');
+    fibres.width = fibres.height = 512;
+    const f = fibres.getContext('2d');
+    for (let i = 0; f && i < 1100; i++) {
+      f.fillStyle = `rgba(${i % 2 ? '255,246,226' : '12,4,0'},${Math.random() * 0.05})`;
+      f.fillRect(
+        Math.random() * 512,
+        Math.random() * 512,
+        1 + Math.random() * 2.4,
+        1 + Math.random() * 2.4,
+      );
+    }
   }
+  const tile = g.createPattern(fibres, 'repeat');
+  if (!tile) return;
+  g.fillStyle = tile;
+  g.fillRect(0, 0, w, h);
 }
 
-function drawCard(card: Card, text: string, upright: boolean): HTMLCanvasElement {
+export function drawCard(card: Card, text: string, upright: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = upright ? 1024 : 1536;
   c.height = upright ? 1536 : 1024;
@@ -137,7 +167,7 @@ function drawCard(card: Card, text: string, upright: boolean): HTMLCanvasElement
       for (let i = 0; i <= 12; i++) g.lineTo((w * i) / 12, lake + Math.sin(i * 1.9) * 7);
       g.lineTo(w + 20, h + 20);
     });
-    paper(g, w, h, 0.05);
+    paper(g, w, h);
     const [a = '', b = ''] = text.split(' ');
     const m = w * 0.06;
     if (upright) {
@@ -152,20 +182,31 @@ function drawCard(card: Card, text: string, upright: boolean): HTMLCanvasElement
   } else if (card === 'price') {
     g.fillStyle = '#d23a18';
     g.fillRect(0, 0, w, h);
-    paper(g, w, h, 0.05);
+    paper(g, w, h);
     const s = fit(g, text, FACE, w * 0.84, upright ? 420 : 520);
     g.textAlign = 'center';
     letters(g, text, w / 2, h / 2 + s * 0.36, '#ffe9b8');
   } else if (card === 'ask') {
-    g.fillStyle = '#f2ab1d';
+    g.fillStyle = '#1f6f78';
     g.fillRect(0, 0, w, h);
-    paper(g, w, h, 0.05);
+    paper(g, w, h);
     g.font = `${h * 0.8}px ${FACE}`;
     g.textAlign = 'center';
-    letters(g, '?', w / 2, h * 0.78, '#5a1d10');
+    letters(g, '?', w / 2, h * 0.78, '#ffdf9e');
   } else {
-    // An empty gate: bare lamp on white cloth, a little cooler in the corners.
-    g.fillStyle = '#fff3dd';
+    // An empty gate: bare lamp on cloth, and the lamp never reaches the corners.
+    const bare = g.createRadialGradient(
+      w / 2,
+      h * 0.48,
+      h * 0.1,
+      w / 2,
+      h / 2,
+      Math.hypot(w, h) * 0.54,
+    );
+    bare.addColorStop(0, '#e9dcc0');
+    bare.addColorStop(0.55, '#d3c199');
+    bare.addColorStop(1, '#97794a');
+    g.fillStyle = bare;
     g.fillRect(0, 0, w, h);
     if (text) {
       g.font = `${upright ? 74 : 84}px ${FACE}`;
@@ -207,13 +248,16 @@ export class SlideBox {
   }
 
   private async make(source: Source): Promise<Slide> {
-    let image: HTMLImageElement | HTMLCanvasElement;
+    let image: ImageBitmap | HTMLImageElement | HTMLCanvasElement;
     let focal = 0.5;
     if ('url' in source) {
-      image = new Image();
-      image.src = source.url;
-      await image.decode();
       focal = source.focal;
+      // An upright screen shows less than half of the film; only that half is kept.
+      const wide = FILM[1] * (2 / 3);
+      const x = Math.round(Math.min(FILM[0] - wide, Math.max(0, focal * FILM[0] - wide / 2)));
+      const cut = this.upright && !source.whole;
+      image = await decode(source.url, cut ? [x, 0, Math.round(wide), FILM[1]] : null);
+      if (cut && 'close' in image) focal = 0.5;
     } else if ('card' in source) {
       await Promise.all([
         document.fonts.load('80px Chango', 'Slide'),
@@ -235,8 +279,13 @@ export class SlideBox {
     texture.minFilter = LinearMipmapLinearFilter;
     texture.anisotropy = 4;
     texture.needsUpdate = true;
+    // A bitmap cannot be turned over on its way to the card, so it was decoded upside down.
+    const upended = 'close' in image;
+    texture.flipY = !upended;
     this.renderer.initTexture(texture);
-    return { texture, crop, ...measure(image, size, crop, 'aged' in source && !!source.aged) };
+    const light = measure(image, size, crop, 'aged' in source && !!source.aged, upended);
+    if ('close' in image) image.close();
+    return { texture, crop, ...light };
   }
 
   dispose(): void {

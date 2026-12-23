@@ -247,6 +247,14 @@ a {
   padding: max(8px, env(safe-area-inset-top)) calc(var(--edge) - 10px) 0;
   pointer-events: none;
 }
+/* The room gets darker towards the ceiling, so that a bright slide never swallows the menu. */
+.top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -46px;
+  background: linear-gradient(#080504d9, #080504a6 45%, #08050400);
+}
 .top > * {
   pointer-events: auto;
 }
@@ -348,6 +356,11 @@ html:not(.js) .own :is(.mount, input) {
   inset: -160px -24vw -260px -200px;
 }
 
+/* Turning over with the slide, the words leave their shade behind. */
+.say.over::before {
+  display: none;
+}
+
 .live .stage {
   opacity: 1;
 }
@@ -358,8 +371,9 @@ html:not(.js) .own :is(.mount, input) {
 }
 .live .say-title h1 {
   position: absolute;
+  bottom: 100%;
   opacity: 0;
-  font-size: 2rem;
+  transition: opacity 0.35s 0.55s;
 }
 .lead {
   font-size: clamp(1.15rem, 0.9rem + 0.7vw, 1.55rem);
@@ -627,10 +641,10 @@ html:not(.live) .magazine::backdrop {
   border-radius: 2px;
   transition: translate 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
-.magazine li a:is(:hover, :focus-visible) b {
+.magazine li a:is(:hover, :focus-visible, .near) b {
   translate: 0 -8px;
 }
-.magazine li a:hover span,
+.magazine li a:is(:hover, .near) span,
 .magazine li a[aria-current] span {
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -642,8 +656,38 @@ html:not(.live) .magazine::backdrop {
   gap: 8px 16px;
   margin: 16px 0 0 -10px;
 }
-.picking :is(.say, .remote, .top, .label) {
+/* Names come out in the order the slides leave the drum: the mount drops, and only then can you read it. */
+.magazine[open] li b {
+  animation: land 0.112s calc(0.12s + var(--i) * 0.03s) var(--drop) backwards;
+}
+.magazine[open] li span,
+.magazine[open] .below {
+  animation: seen 0.01s calc(0.23s + var(--i, 13) * 0.03s) backwards;
+}
+@keyframes land {
+  from {
+    translate: 0 -30px;
+    opacity: 0;
+  }
+}
+@keyframes seen {
+  from {
+    opacity: 0;
+  }
+}
+.magazine.over {
+  cursor: pointer;
+}
+.picking :is(.slot > .say, .remote, .top, .label, .gone .say) {
   visibility: hidden;
+}
+.voice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* The address label */
@@ -835,5 +879,6 @@ html:not(.live) .magazine::backdrop {
   *,
   *::before {
     transition: none !important;
+    animation: none !important;
   }
 }

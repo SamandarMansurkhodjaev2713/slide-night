@@ -33,7 +33,7 @@ void main() {
   } else if (uKind > 1.5) {
     vec2 uv = vQ.xy / vec2(${MOUNT.w.toFixed(4)}, ${MOUNT.h.toFixed(4)}) + .5; uv.y = 1. - uv.y; // as seen from the lens: on its head
     float r = length(vQ.xy) / .024, speck = smoothstep(.93, .97, noise(uv * vec2(90., 60.)) * noise(uv * 27.) * 1.25);
-    vec3 c = textureLod(uSlide, film(uv), 1.).rgb; vec3 G = reflect(-V, N);
+    vec3 c = textureLod(uSlide, uv, 1.).rgb; vec3 G = reflect(-V, N);
     col = c * mix(lamp, vec3(1), .4) * 5.2 * (1. - .4 * r * r) * uShutter * (1. - .8 * speck) + vec3(.8, .9, 1.) * .012 * pow(max(0., G.y), 3.);
   } else {
     vec3 a = uTint; if (uKind > .5) a *= texture(uPrint, vQ.xy / ${MOUNT.side.toFixed(4)} + .5).rgb;
@@ -106,11 +106,19 @@ export class Gate {
     this.slide = [mount, add(new PlaneGeometry(MOUNT.w, MOUNT.h), material(2, [1, 1, 1]))];
   }
 
-  /** 1: the slide stands in the light. 0: it is up in the tray. */
-  set(drop: number, settle: number): void {
+  relabel(label: { number: string; stamp: string; note: string }): void {
+    const print = this.slide[0]?.material.uniforms['uPrint'];
+    if (!print) return;
+    (print.value as { dispose(): void } | null)?.dispose();
+    print.value = mountPrint(label.number, label.stamp, label.note);
+  }
+
+  /** 1: the slide stands in the light. 0: it is up in the tray. `over`: quarters of a turn, while it is out. */
+  set(drop: number, settle: number, over: number): void {
     for (const part of this.slide) {
-      part.position.y = (1 - drop) * TRAVEL + settle * 0.0006;
+      part.position.y = (1 - drop) * TRAVEL * (1 - 0.45 * Math.abs(over)) + settle * 0.0006;
       part.rotation.x = (1 - drop) * 0.03 + settle * 0.012;
+      part.rotation.y = over * Math.PI * 0.5;
     }
   }
 

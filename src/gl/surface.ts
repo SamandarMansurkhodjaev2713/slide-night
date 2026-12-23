@@ -41,19 +41,43 @@ const RECIPES: Record<string, Recipe> = {
   curtain: { tint: '#8a6a3c', rough: 1, relief: 'cloth', scale: 6, depth: 0.0008 },
   leaf: { tint: '#23442a', rough: 0.3, spec: 0.05 },
   pot: { tint: '#b9ad93', rough: 0.35, spec: 0.045 },
-  shell: { tint: '#2a2a29', rough: 0.42, spec: 0.045, relief: 'crinkle', depth: 0.0004 },
-  alloy: { tint: '#b9b6ae', rough: 0.3, metal: 1, relief: 'brushed', depth: 0.00006 },
+  shell: { tint: '#2a2a29', rough: 0.42, spec: 0.045, relief: 'crinkle', depth: 0.00011 },
+  alloy: { tint: '#b9b6ae', rough: 0.3, metal: 1, relief: 'brushed', depth: 0.000008 },
   tray: { tint: '#191817', rough: 0.36, spec: 0.05 },
   mug: { tint: '#b4522a', rough: 0.16, spec: 0.05 },
   card: { tint: '#c7a878', other: '#bfa06f', rough: 0.86, relief: 'grain', depth: 0.0002 },
+  case: { tint: '#3f5358', rough: 0.46, spec: 0.045, relief: 'grain', depth: 0.00008 },
   felt: { tint: '#6b3b34', other: '#3c4d5c', rough: 1, relief: 'cloth', scale: 12, depth: 0.0008 },
   corn: { tint: '#efe0b4', rough: 0.8 },
   glass: { tint: '#0c0f16', rough: 0.05, spec: 0.09 },
   cable: { tint: '#1a1918', rough: 0.5 },
   dark: { tint: '#040403', rough: 0.8 },
+  steel: { tint: '#a9a79f', rough: 0.24, metal: 1 },
+  rubber: { tint: '#151413', rough: 0.72, spec: 0.035 },
+  red: { tint: '#a32414', rough: 0.3, spec: 0.045 },
+  mount: { tint: '#d8ccb0', rough: 0.34, spec: 0.045 },
+  nest: { tint: '#35555a', rough: 1, relief: 'cloth', scale: 9, depth: 0.001 },
+  wool: { tint: '#b8361f', rough: 1, relief: 'cloth', scale: 60, depth: 0.0004 },
   frame: { tint: '#4b331f', rough: 0.35, spec: 0.045 },
   print: { tint: '#6f6654', rough: 0.12, spec: 0.05 },
 };
+
+/** Things true of one material only. */
+const EXTRA: Record<string, string[]> = {
+  dark: ['VENT'],
+  shell: ['PITS', 'USED'],
+  alloy: ['USED'],
+  tray: ['USED'],
+  paper: ['SEAMS'],
+  glass: ['COAT'],
+};
+
+/** Light that gets out round the raised mounts and rakes over the drum. Needs LIGHT. */
+export const SPILL = /* glsl */ `
+vec3 spill(vec3 P, vec3 N) {
+  vec3 L = vec3(.2275, .925, 1.2) - P; float d = dot(L, L);
+  return uLeak * .0035 / (d + .0012) * max(dot(N, L) / sqrt(d) * .8 + .2, 0.) * smoothstep(.16, .0, d);
+}`;
 
 const VERTEX = /* glsl */ `
 in vec2 uv1; in vec2 vary;
@@ -67,6 +91,7 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 ${LIGHT}
+${SPILL}
 uniform sampler2D uA, uB, uC, uMap, uCloth;
 uniform vec3 uPeakA, uPeakB, uPeakC, uTint, uOther;
 uniform float uRough, uMetal, uSpec, uScale, uDepth, uGlow;
@@ -83,19 +108,37 @@ void main() {
   vec3 N = G, V = normalize(cameraPosition - vP), albedo = mix(uTint, uOther, step(.5, vVary.x) * .9) * (.72 + .56 * vVary.y);
   float rough = uRough, h = 0.;
 #ifdef MAP
-  vec3 m = texture(uMap, vT * uScale).rgb; albedo = uTint * m; rough += (.5 - dot(m, vec3(.33))) * .22;
+  vec2 at = vT;
+#ifdef SEAMS
+  // Hung in strips of 53 cm by somebody careful, but not that careful.
+  float strip = floor(vT.x / .53), join = (fract(vT.x / .53) - .5) * .53; join = .265 - abs(join);
+  at.y += (hash(vec2(strip, 3.)) - .5) * .009;
+#endif
+  vec3 m = texture(uMap, at * uScale).rgb; albedo = uTint * m; rough += (.5 - dot(m, vec3(.33))) * .22;
+#ifdef SEAMS
+  albedo *= (.97 + .06 * hash(vec2(strip, 8.))) * (1. - .55 * smoothstep(.0011, .0002, join)) * (1. + .10 * smoothstep(.0045, .0015, join));
+  // Hands along the edge of the door, sun opposite the window: paper remembers.
+  albedo *= .93 + .12 * noise(vT * 1.3) + .03 * noise(vT * 9.);
+#endif
 #endif
 #ifdef CLOTH
   vec3 w = texture(uCloth, vT * uScale).rgb; h = w.r * uDepth; albedo *= (.45 + .75 * w.r) * (.75 + .5 * w.g);
 #endif
 #ifdef CRINKLE
-  h = (noise3(vO * 900.) + .5 * noise3(vO * 2100.)) * uDepth; rough += .16 * noise3(vO * 60.) - .06;
+  h = (noise3(vO * 1500.) + .6 * noise3(vO * 3300.)) * uDepth; rough += .16 * noise3(vO * 60.) - .06;
 #endif
 #ifdef GRAIN
   h = (noise(vT * 420.) + .6 * noise(vT * 1100.)) * uDepth;
 #endif
 #ifdef BRUSHED
-  h = noise(vec2(vT.x * 90., vT.y * 5200.)) * uDepth; rough += .1 * noise(vT * 60.);
+  float hair = noise(vec2(vO.x * 26., (vO.z + vO.y) * 4200.)); h = hair * uDepth; albedo *= .90 + .16 * hair; rough += .1 * noise(vT * 60.);
+#endif
+#ifdef USED
+  // Dust settles where nobody touches; round the controls it is wiped off and the skin leaves a duller film.
+  float flat_ = smoothstep(.75, .98, G.y), lint = noise(vO.xz * 70.) * .45 + noise(vO.xz * 11. + 3.) * .75;
+  float dust = flat_ * smoothstep(.45, 1.05, lint);
+  float touch = smoothstep(.52, .74, noise(vO.xz * 24. + vO.y * 31.) * .7 + noise(vO.xz * 7. + 9.) * .5);
+  albedo = mix(albedo, vec3(.30, .27, .23), dust * .30 + flat_ * .035); rough = clamp(rough + dust * .34 + touch * .10 - .03, .05, 1.);
 #endif
   float far = length(cameraPosition - vP);
   if (h != 0.) N = normalize(mix(relief(G, h), G, smoothstep(1.5, 7., far)));
@@ -114,15 +157,33 @@ void main() {
   float seen = smoothstep(.02, .16, sum * (3. + dot(off, off)));
   vec3 glossy = mirror(vP, reflect(-V, N), rough) * seen;
   // Metal shows the room, not a colour of its own: approximate the room by the light that reached this spot.
+#ifdef COAT
+  // Magnesium fluoride: straight on it throws back violet, from the side green.
+  F *= mix(vec3(.5, 1.5, .8), vec3(1.5, .55, 2.3), nv) * 1.6;
+#endif
   vec3 col = albedo * (1. - uMetal) * E + F * glossy + F * E * mix(.35, 1.1, uMetal);
   col += uGlow * uTint * uLamp;
-  // The gate is not light-tight: a warm rim escapes beside the raised mounts and rakes over the drum.
-  vec3 spill = vec3(.2275, .925, 1.2) - vP;
-  float d2 = dot(spill, spill);
-  col += (albedo + .04) * uLeak * .0035 / (d2 + .0012) * max(dot(N, spill) / sqrt(d2) * .8 + .2, 0.) * smoothstep(.16, .0, d2);
+#ifdef CLOTH
+  // Loose fibre stands up off the weave and catches the light along every edge.
+  col += albedo * E * 1.5 * pow(1. - nv, 3.);
+#endif
+  // The gate is not light-tight.
+  col += (albedo + .04) * spill(vP, N);
 #ifdef VENT
-  // Behind the cooling slots stands three hundred watts.
-  col += uLeak * step(.83, vP.y) * vec3(1., .62, .34) * (.5 + .5 * abs(dot(G, V)));
+  // Behind the slots a set of slats, and behind them the lamp. Both are found by following the look inside.
+  vec3 c0 = vec3(.32, .882, 1.2), in0 = abs(vP - c0);
+  if (max(in0.x, in0.z) < .134 && in0.y < .024) {
+    vec3 D = -V, near = vP + D * dot(c0 - vP, D) - c0; float d = length(near * vec3(1., .5, 1.));
+    float deep = .013 / max(in0.x > in0.z ? abs(D.x) : abs(D.z), .22), y = fract((vP.y + D.y * deep) / .0086);
+    float gap = smoothstep(.40, .52, y) * smoothstep(.98, .88, y), lip = smoothstep(.36, .42, y) * smoothstep(.50, .42, y);
+    vec3 lit = vec3(1., .56, .25) * (.07 + .62 * exp(-d * d / .0040)) + vec3(1., .84, .62) * 3.4 * exp(-d * d / .00026);
+    col += uLeak * lit * (.05 + gap + .45 * lip);
+  }
+#endif
+#ifdef PITS
+  // The slots are cut through thick metal: of each pair of walls, one is turned to the lamp and the other is not.
+  vec2 in1 = abs(vP.xz - vec2(.32, 1.2)); float deep = smoothstep(.1420, .1360, max(in1.x, in1.y)) * step(.856, vP.y) * step(vP.y, .908);
+  col += deep * uLeak * vec3(.95, .50, .21) * pow(max(dot(G, normalize(vec3(.32, .882, 1.2) - vP)), 0.), .8) * .9;
 #endif
   frag = vec4(col, 1.);
 }`;
@@ -143,7 +204,9 @@ export function surface(
   maps: Maps,
 ): ShaderMaterial {
   const r = RECIPES[name] ?? { tint: '#808080', rough: 0.8 };
-  const defines: Record<string, string> = name === 'dark' ? { VENT: '' } : {};
+  const defines: Record<string, string> = Object.fromEntries(
+    (EXTRA[name] ?? []).map((k) => [k, '']),
+  );
   if (r.map) defines['MAP'] = '';
   if (r.relief) defines[r.relief.toUpperCase()] = '';
   return new ShaderMaterial({

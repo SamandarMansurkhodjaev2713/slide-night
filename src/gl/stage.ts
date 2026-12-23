@@ -1,4 +1,5 @@
 import {
+  CanvasTexture,
   Color,
   Mesh,
   PerspectiveCamera,
@@ -22,20 +23,23 @@ import { Light } from './light';
 import { type Part, type Peaks, unpack } from './pack';
 import { Post, type Quality } from './post';
 import { Screen } from './screen';
+import { Prints } from './prints';
 import { type Shot, type ShotName, TALL, WIDE } from './shots';
 import { type Slide, SlideBox } from './slides';
 import { type Atlas, type Maps, surface } from './surface';
-import { Tray } from './tray';
+import { type Label, Tray } from './tray';
+import { Glide, smooth, View } from './view';
 
 const RECT = { wide: [0, 1.42, 1.05, 0.7], tall: [0, 1.4, 0.55, 0.825] } as const;
 /** Light per unit of picture: the bake used 10 W lamps, 6.5 W/sr/m2 each; the rest is the eye getting used to the dark. */
 const ADAPTED = 6.6 / 6.5;
 
-export interface Label {
-  number: string;
-  stamp: string;
-  note: string;
-}
+const half = (image: HTMLImageElement): HTMLCanvasElement => {
+  const c = document.createElement('canvas');
+  c.width = c.height = image.width / 2;
+  c.getContext('2d')?.drawImage(image, 0, 0, c.width, c.height);
+  return c;
+};
 
 const ease = (now: number, goal: number, rate: number, dt: number): number =>
   now + (goal - now) * (1 - Math.exp(-dt * rate));
@@ -60,18 +64,30 @@ export class Stage {
   private readonly beam: Beam;
   private readonly post: Post;
   private readonly camera = new PerspectiveCamera(35, 1.6, 0.02, 20);
-  private readonly furs: { cat: Fur; rug: Fur };
+  private readonly rug: Fur;
+  private readonly prints: Prints;
   private readonly look = { x: 0, y: 0 };
   private readonly pointer = { x: 0, y: 0 };
   private readonly aim = new Raycaster();
   private readonly wall = new Plane(new Vector3(0, 0, 1), 2.55);
+  private readonly view = new View();
+  private readonly menu = new Glide();
+  private readonly burnt = new Color(1.35, 1.18, 0.92);
+  private readonly warmth: [number, number, number] = [1, 1, 1];
+  private readonly hit = new Vector3();
+  private readonly tip = new Vector2();
+  /** 0 a hand's width from the projector, 1 in the seat. */
+  arrive = 1;
+  /** The drum has been asked to show what is in it. */
+  open = false;
   private shot: Shot = WIDE.title;
   private name: ShotName = 'title';
   private slide: Slide | null = null;
   private upright = false;
   private time = 0;
-  private twitch = 0;
-  private scale = 1;
+  private part = 1;
+  /** Sharpness the machine can afford, 0.6..1; the picture drifts towards it, never jumps. */
+  sharp = 1;
   private size: [number, number] = [2, 2];
   /** How far through its section the page is, 0..1. */
   progress = 0;
@@ -84,6 +100,7 @@ export class Stage {
     maps: Maps,
     lights: Record<string, Texture>,
     labels: readonly Label[],
+    photos: readonly Texture[],
   ) {
     this.slides = new SlideBox(renderer);
     const atlas = (name: 'room' | 'near'): Atlas => {
@@ -92,15 +109,13 @@ export class Stage {
       return { a: get('a'), b: get('b'), c: get('c'), peaks: [peak('a'), peak('b'), peak('c')] };
     };
     const atlases = { room: atlas('room'), near: atlas('near') };
-    const furs: Partial<{ cat: Fur; rug: Fur }> = {};
+    let rug: Fur | null = null;
     for (const part of parts) {
       const own = atlases[part.atlas];
       let mesh: Mesh;
-      if (part.material === 'cat' || part.material === 'rug') {
-        const shells = part.material === 'cat' ? quality.shells : Math.round(quality.shells * 0.6);
-        const fur = new Fur(part.geometry, part.uv, part.material, shells, this.light, own);
-        furs[part.material] = fur;
-        mesh = fur.mesh;
+      if (part.material === 'rug') {
+        rug = new Fur(part.geometry, part.uv, Math.round(quality.shells * 0.6), this.light, own);
+        mesh = rug.mesh;
       } else {
         mesh = new Mesh(part.geometry, surface(part.material, part.uv, this.light, own, maps));
       }
@@ -108,15 +123,22 @@ export class Stage {
       mesh.position.set(...part.lo);
       this.room.add(mesh);
     }
-    if (!furs.cat || !furs.rug) throw new Error('room.bin is missing the cat or the rug');
-    this.furs = { cat: furs.cat, rug: furs.rug };
+    if (!rug) throw new Error('room.bin is missing the rug');
+    this.rug = rug;
     const hand = this.light.uniforms['uHand'];
     if (hand) hand.value = this.hand.texture;
     this.screen = new Screen(this.light);
     this.beam = new Beam(this.light, quality.steps, quality.motes);
     this.tray = new Tray(this.light, labels);
     this.gate = new Gate(this.light, labels[4] ?? { number: '5', stamp: '', note: '' });
-    this.room.add(this.screen.group, this.beam.dust, this.beam.lens, this.tray.group);
+    this.prints = new Prints(this.light, photos);
+    this.room.add(
+      this.prints.group,
+      this.screen.group,
+      this.beam.dust,
+      this.beam.lens,
+      this.tray.group,
+    );
     this.post = new Post(quality);
   }
 
@@ -138,7 +160,8 @@ export class Stage {
     renderer.setClearColor(new Color(0.0015, 0.0016, 0.0022));
     const loader = new TextureLoader();
     const tile = async (name: string, colour: boolean): Promise<Texture> => {
-      const t = await loader.loadAsync(`${root}room/tex-${name}.webp`);
+      const whole = await loader.loadAsync(`${root}room/tex-${name}.webp`);
+      const t = small ? new CanvasTexture(half(whole.image as HTMLImageElement)) : whole;
       t.wrapS = t.wrapT = RepeatWrapping;
       t.anisotropy = small ? 4 : 8;
       if (colour) t.colorSpace = SRGBColorSpace;
@@ -149,10 +172,7 @@ export class Stage {
       image.src = `${root}room/lm-${name}.webp`;
       await image.decode();
       // A phone gets the same light at half the size: it is smooth, nobody will miss it.
-      const c = document.createElement('canvas');
-      const side = small ? image.width / 2 : image.width;
-      c.width = c.height = side;
-      c.getContext('2d')?.drawImage(image, 0, 0, side, side);
+      const c = small ? half(image) : image;
       const t = new Texture(c);
       // glTF counts V from the top.
       t.flipY = false;
@@ -160,10 +180,13 @@ export class Stage {
       t.minFilter = t.magFilter;
       t.needsUpdate = true;
       renderer.initTexture(t);
-      c.width = c.height = 0;
       return t;
     };
     const names = ['room-a', 'room-b', 'room-c', 'near-a', 'near-b', 'near-c'];
+    // What hangs on the wall was taken by the same person, a second late.
+    const photos = await Promise.all(
+      ['snow', 'dive', 'cat'].map((n) => loader.loadAsync(`${root}slides/small/${n}.webp`)),
+    );
     const [pack, parquet, paper, wood, cloth, ...lights] = await Promise.all([
       unpack(`${root}room/room.bin`),
       tile('parquet', true),
@@ -180,14 +203,66 @@ export class Stage {
       { parquet, paper, wood, cloth },
       Object.fromEntries(names.map((n, i) => [n, lights[i] ?? new Texture()])),
       labels,
+      photos,
     );
   }
 
-  /** Compiles everything while the page is still showing words. */
-  async warm(): Promise<void> {
-    await this.renderer.compileAsync(this.room, this.camera, this.room);
-    await this.renderer.compileAsync(this.gate.scene, this.camera, this.gate.scene);
+  /**
+   * Everything slow happens here, in the dark, while the page is still showing words: shaders are built,
+   * then the furniture is carried into the graphics card a few pieces a frame.
+   */
+  async warm(cycle: Cycle): Promise<void> {
+    const { renderer, room, gate, camera, post } = this;
+    const frame = () => new Promise((ok) => setTimeout(ok, 0));
+    // Programs are kept per output format, so they are built for the target they will be drawn into.
+    renderer.setRenderTarget(post.scene);
+    await Promise.all([
+      renderer.compileAsync(room, camera, room),
+      renderer.compileAsync(gate.scene, camera, gate.scene),
+      ...post.passes.concat(this.beam.air).map((p) => p.compile(renderer)),
+    ]);
+    const heavy = room.children
+      .filter((o) => o instanceof Mesh)
+      .map((mesh) => ({ mesh, culled: mesh.frustumCulled }));
+    for (const { mesh } of heavy) {
+      mesh.visible = mesh.frustumCulled = false;
+      mesh.updateMatrixWorld();
+    }
+    for (let i = 0; i < heavy.length; i += 3) {
+      const few = heavy.slice(i, i + 3);
+      for (const { mesh } of few) mesh.visible = true;
+      renderer.setRenderTarget(post.scene);
+      renderer.render(room, camera);
+      for (const { mesh } of few) mesh.visible = false;
+      await frame();
+    }
+    for (const { mesh, culled } of heavy) {
+      mesh.visible = true;
+      mesh.frustumCulled = culled;
+      // The furniture never moves again.
+      if (mesh !== this.beam.lens) mesh.matrixAutoUpdate = false;
+    }
+    const name = this.name;
+    for (const n of ['tent', name] as const) {
+      this.cut(n);
+      this.frame(0, cycle);
+      await frame();
+    }
   }
+
+  /** Small pictures for the fan go to the card now, not when the fan opens. */
+  thumb(i: number, texture: Texture): void {
+    this.renderer.initTexture(texture);
+    this.tray.thumb(i, texture);
+  }
+
+  /** New captions after a change of language. One mount a frame, except the one everybody is looking at. */
+  relabel(labels: readonly Label[]): void {
+    const inside = labels[4];
+    if (inside) this.gate.relabel(inside);
+    this.captions = [...labels.entries()];
+  }
+  private captions: [number, Label][] = [];
 
   resize(w: number, h: number): boolean {
     const upright = w / h < 0.85;
@@ -196,6 +271,7 @@ export class Stage {
     this.size = [w, h];
     this.light.rect().fromArray(upright ? RECT.tall : RECT.wide);
     if (turned) this.screen.resize();
+    this.tray.face((upright ? TALL : WIDE).menu);
     this.applySize();
     this.cut(this.name);
     return turned;
@@ -203,16 +279,11 @@ export class Stage {
 
   private applySize(): void {
     const [w, h] = this.size;
-    const ratio = Math.min(devicePixelRatio, this.quality.ratio) * this.scale;
+    const ratio = Math.min(devicePixelRatio, this.quality.ratio);
     const [pw, ph] = [Math.round(w * ratio), Math.round(h * ratio)];
     this.renderer.setSize(pw, ph, false);
     this.post.resize(pw, ph, this.quality.samples);
-  }
-
-  /** Drop the resolution when the frame costs too much, never the scene. */
-  ease(scale: number): void {
-    this.scale = scale;
-    this.applySize();
+    this.post.part = this.part;
   }
 
   /** Move the camera. Only ever done in the dark. */
@@ -221,8 +292,20 @@ export class Stage {
     this.shot = (this.upright ? TALL : WIDE)[name];
   }
 
-  get inside(): boolean {
-    return this.shot.gate ?? false;
+  /** The gate is a place of its own; the moment the magazine opens we are out of it. */
+  private get inside(): boolean {
+    return (this.shot.gate ?? false) && this.menu.value === 0;
+  }
+
+  get moving(): boolean {
+    return this.menu.value !== (this.open ? 1 : 0) || this.captions.length > 0;
+  }
+
+  /** Which slide of the fan is under the pointer, -1 for none. */
+  under(x: number, y: number): number {
+    if (this.menu.value < 0.6) return -1;
+    this.aim.setFromCamera(this.tip.set(x, y), this.camera);
+    return this.tray.hit(this.aim);
   }
 
   show(slide: Slide): void {
@@ -239,24 +322,23 @@ export class Stage {
     this.pointer.y = y;
     this.hand.visible = hand;
     if (!hand) return;
-    this.aim.setFromCamera(new Vector2(x, y), this.camera);
-    const hit = this.aim.ray.intersectPlane(this.wall, new Vector3());
+    this.aim.setFromCamera(this.tip.set(x, y), this.camera);
+    const hit = this.aim.ray.intersectPlane(this.wall, this.hit);
     const r = this.light.rect();
     if (hit) this.hand.move((hit.x - r.x) / r.z / 2 + 0.5, (hit.y - r.y) / r.w / 2 + 0.5);
     else this.hand.move(0.5 - x * 0.5, y * 0.5 + 0.5);
   }
 
-  flick(): void {
-    this.twitch = 1;
-  }
-
   frame(dt: number, cycle: Cycle): void {
     this.time += dt;
-    const { light, screen, post, camera, shot } = this;
+    const { light, screen, post, camera, view } = this;
+    this.menu.step(this.open ? 1 : 0, this.still ? 1000 : this.open ? 10 : 14, dt);
     const lamp = this.lamp;
     this.glow = this.still ? this.bulb : ease(this.glow, this.bulb, this.bulb ? 13 : 8, dt);
     // Filament colour follows its heat.
-    const warm = [1, 0.66 + 0.29 * lamp, 0.3 + 0.56 * lamp] as const;
+    const warm = this.warmth;
+    warm[1] = 0.66 + 0.29 * lamp;
+    warm[2] = 0.3 + 0.56 * lamp;
     light.set('uTime', this.time);
     light.set('uShutter', cycle.shutter * lamp ** 1.6);
     light.set('uDrop', (1 - cycle.drop) * 0.9);
@@ -272,7 +354,7 @@ export class Stage {
       zone.copy(own);
       const old = this.slide?.faded?.[i];
       if (old) zone.lerp(old, 1 - Math.min(1, Math.max(0, this.wipe * 3 - (i % 3))));
-      if (this.burn) zone.lerp(new Color(1.35, 1.18, 0.92), Math.min(1, this.burn * this.burn));
+      if (this.burn) zone.lerp(this.burnt, Math.min(1, this.burn * this.burn));
       zone.r *= gain * warm[0];
       zone.g *= gain * warm[1];
       zone.b *= gain * warm[2];
@@ -293,24 +375,31 @@ export class Stage {
 
     this.hand.update(dt, light.rect().z / light.rect().w);
     light.set('uHandOn', 1);
-    this.furs.cat.set(
-      'uBreath',
-      this.still ? 0 : Math.sin(this.time * 1.5) * 0.5 + 0.5 * Math.sin(this.time * 1.5) ** 3,
-    );
-    this.twitch *= Math.exp(-dt * 5);
-    this.furs.cat.set('uTwitch', this.twitch * Math.sin(this.twitch * 26));
     this.tray.turn = cycle.turn;
     this.tray.drop = cycle.drop;
-    this.tray.load(cycle.index);
+    this.tray.loaded = cycle.index;
+    this.tray.over = cycle.over;
+    this.prints.turn = -cycle.turn * (Math.PI / 40);
+    this.tray.fan = this.menu.value;
+    const caption = this.captions.shift();
+    if (caption) this.tray.relabel(...caption);
     this.tray.update(dt);
 
+    if (this.part !== this.sharp) {
+      this.part =
+        Math.abs(this.part - this.sharp) < 0.003
+          ? this.sharp
+          : ease(this.part, this.sharp, 2.5, dt);
+      post.part = this.part;
+      this.beam.air.set('uPart', this.part);
+    }
     const pixel = this.renderer.domElement.height / 2 / Math.tan((camera.fov * Math.PI) / 360);
-    const inside = shot.gate ?? false;
-    this.beam.tune('uPixel', pixel);
-    this.beam.tune('uFocal', shot.focal);
-    this.beam.tune('uAperture', shot.aperture);
+    const inside = this.inside;
+    this.beam.tune('uPixel', pixel * this.part);
+    this.beam.tune('uFocal', view.focal);
+    this.beam.tune('uAperture', view.aperture);
     this.beam.tune('uCalm', this.still ? 0 : 1);
-    if (inside) this.gate.set(cycle.drop, cycle.settle * Math.sin(this.time * 90));
+    if (inside) this.gate.set(cycle.drop, cycle.settle * Math.sin(this.time * 90), cycle.over);
     this.beam.lens.visible = camera.position.z < 0.9;
     this.renderer.setRenderTarget(post.scene);
     this.renderer.render(inside ? this.gate.scene : this.room, camera);
@@ -319,60 +408,31 @@ export class Stage {
       this.renderer.clear();
     } else {
       this.beam.air.set('uSeed', this.still ? 0 : (this.time * 7.31) % 1);
-      this.beam.air.set('uAir', 0.03 - 0.018 * this.glow);
+      this.beam.air.set('uAir', (0.03 - 0.018 * this.glow) * view.air);
       this.beam.render(this.renderer, camera, post.scene.depthTexture, post.air);
     }
-    post.set('uFocal', shot.focal);
-    post.set('uAperture', shot.aperture);
+    post.set('uFocal', view.focal);
+    post.set('uAperture', view.aperture);
     post.set('uPixel', pixel);
     post.set('uTime', this.still ? 0 : this.time);
-    post.set('uExposure', shot.exposure ?? 1);
+    post.set('uExposure', view.exposure);
     post.set('uFade', this.fade);
     post.render(this.renderer, camera);
   }
 
   private place(): void {
-    const { camera, shot } = this;
-    const [w, h] = this.size;
-    const aspect = w / h;
-    const reference = this.upright ? 0.462 : 1.6;
-    const half = Math.tan((shot.fov * Math.PI) / 360);
-    // A narrower frame keeps the width of the shot, a wider one keeps the height.
-    const tan = aspect < reference ? (half * reference) / aspect : half;
-    camera.fov = (Math.atan(tan) * 360) / Math.PI;
-    camera.aspect = aspect;
-    const p = this.still ? 0 : this.progress;
-    const sway = this.still ? 0 : Math.sin(this.time * 0.37) * 0.004;
-    const reach = shot.gate ? 0.004 : 0.05;
-    const eye = new Vector3(...shot.eye).addScaledVector(new Vector3(...shot.push), p);
-    const at = new Vector3(...shot.at);
-    const side = new Vector3()
-      .subVectors(at, eye)
-      .cross(new Vector3(0, 1, 0))
-      .normalize();
-    const drift = shot.gate ? sway * 0.05 : sway;
-    eye.addScaledVector(side, this.look.x * reach + drift);
-    eye.y += this.look.y * reach * 0.6 + drift * 0.7;
-    camera.near = shot.gate ? 0.004 : 0.03;
-    camera.far = shot.gate ? 2 : 14;
-    camera.position.copy(eye);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(at);
-    camera.updateProjectionMatrix();
-    const e = camera.projectionMatrix.elements;
-    e[8] = (e[8] ?? 0) - shot.shift[0];
-    e[9] = (e[9] ?? 0) - shot.shift[1];
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    camera.updateMatrixWorld();
-  }
-
-  /** Corners of the picture in CSS pixels, for words that belong on the screen. */
-  corner(u: number, v: number): [number, number] {
-    const r = this.light.rect();
-    const p = new Vector3(r.x + (u * 2 - 1) * r.z, r.y + (v * 2 - 1) * r.w, -2.55).project(
-      this.camera,
-    );
-    return [((p.x + 1) / 2) * this.size[0], ((1 - p.y) / 2) * this.size[1]];
+    const { shot, view } = this;
+    const table = this.upright ? TALL : WIDE;
+    const inside = this.inside;
+    const m = this.menu.value;
+    view.set(shot.gate && !inside ? table.exit : shot, this.still ? 0 : this.progress);
+    if (this.arrive < 1) view.towards(table.intro, 1 - smooth(this.arrive), 0.03);
+    if (m > 0) view.towards(table.menu, smooth(m), 0.16);
+    const sway = this.still ? 0 : Math.sin(this.time * 0.37) * (inside ? 0.0002 : 0.004);
+    // Close to the drum the same nod of the head must not become a lurch.
+    const reach = inside ? 0.004 : 0.05 - 0.035 * m;
+    view.lean(this.look.x * reach + sway, this.look.y * reach * 0.6 + sway * 0.7);
+    view.apply(this.camera, this.size[0] / this.size[1], this.upright ? 0.462 : 1.6, inside);
   }
 
   get memory(): { targets: number; textures: number; geometries: number } {
@@ -387,8 +447,8 @@ export class Stage {
     this.screen.dispose();
     this.beam.dispose();
     this.post.dispose();
-    this.furs.cat.dispose();
-    this.furs.rug.dispose();
+    this.rug.dispose();
+    this.prints.dispose();
     this.room.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       const mesh = o as Mesh;

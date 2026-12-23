@@ -15,6 +15,8 @@ export interface Shot {
   /** Drift over the length of the section. */
   readonly push: V3;
   readonly exposure?: number;
+  /** How thick the air is; 1 unless the camera looks straight into the lamp. */
+  readonly air?: number;
   /** Inside the projector. */
   readonly gate?: boolean;
 }
@@ -34,7 +36,9 @@ type Names =
   | 'lights'
   | 'menu'
   | 'order'
-  | 'lost';
+  | 'lost'
+  | 'intro'
+  | 'exit';
 
 export const WIDE: Record<Names, Shot> = {
   title: {
@@ -59,7 +63,7 @@ export const WIDE: Record<Names, Shot> = {
     eye: [0.75, 0.36, 0.36],
     at: [0, 0.86, -2.55],
     fov: 48,
-    shift: [0.24, 0.08],
+    shift: [0.24, -0.02],
     focal: 1.75,
     aperture: 0.006,
     push: [-0.05, 0.02, -0.08],
@@ -128,6 +132,8 @@ export const WIDE: Record<Names, Shot> = {
     focal: 3.2,
     aperture: 0.008,
     push: [0.08, 0, 0.1],
+    air: 0.3,
+    exposure: 0.92,
   },
   snow: {
     eye: [1.1, 1.5, 2.55],
@@ -140,7 +146,7 @@ export const WIDE: Record<Names, Shot> = {
   },
   lights: {
     eye: [0.98, 1.98, 2.86],
-    at: [-0.5, 0.66, -0.6],
+    at: [-0.5, 0.86, -0.6],
     fov: 47,
     shift: [0.34, 0],
     focal: 2.6,
@@ -149,12 +155,12 @@ export const WIDE: Record<Names, Shot> = {
     exposure: 1.05,
   },
   menu: {
-    eye: [0.32, 1.62, 1.46],
-    at: [0.32, 0.96, 1.19],
-    fov: 34,
-    shift: [0.42, 0],
-    focal: 0.7,
-    aperture: 0.006,
+    eye: [0.32, 1.31, 1.73],
+    at: [0.32, 1.035, 1.2],
+    fov: 38,
+    shift: [0.37, -0.06],
+    focal: 0.54,
+    aperture: 0.007,
     push: [0, 0, 0],
   },
   order: {
@@ -174,6 +180,26 @@ export const WIDE: Record<Names, Shot> = {
     focal: 3.4,
     aperture: 0.01,
     push: [0, 0, -0.1],
+  },
+  // The first thing anyone sees of the evening: the vents, a hand's width away.
+  intro: {
+    eye: [-0.06, 0.93, 1.5],
+    at: [0.3, 0.868, 1.12],
+    fov: 34,
+    shift: [0.0, 0],
+    focal: 0.44,
+    aperture: 0.008,
+    push: [0, 0, 0],
+  },
+  // Out of the gate and up past the drum.
+  exit: {
+    eye: [0.2275, 1.02, 1.3],
+    at: [0.24, 0.96, 1.1],
+    fov: 40,
+    shift: [0, 0],
+    focal: 0.2,
+    aperture: 0.006,
+    push: [0, 0, 0],
   },
 };
 
@@ -268,6 +294,8 @@ export const TALL: Record<Names, Shot> = {
     focal: 3.4,
     aperture: 0.006,
     push: [0.04, 0, 0.08],
+    air: 0.3,
+    exposure: 0.92,
   },
   snow: {
     eye: [0.25, 1.28, 2.2],
@@ -288,12 +316,12 @@ export const TALL: Record<Names, Shot> = {
     push: [-0.03, -0.04, -0.06],
   },
   menu: {
-    eye: [0.32, 1.76, 1.42],
-    at: [0.32, 0.96, 1.19],
-    fov: 38,
-    shift: [0, 0.56],
-    focal: 0.82,
-    aperture: 0.005,
+    eye: [0.32, 1.36, 1.8],
+    at: [0.32, 1.02, 1.2],
+    fov: 55,
+    shift: [0, 0.5],
+    focal: 0.62,
+    aperture: 0.006,
     push: [0, 0, 0],
   },
   order: {
@@ -313,6 +341,26 @@ export const TALL: Record<Names, Shot> = {
     focal: 2.75,
     aperture: 0.008,
     push: [0, 0, -0.05],
+  },
+  // The first thing anyone sees of the evening: the vents, a hand's width away.
+  intro: {
+    eye: [-0.1, 0.95, 1.56],
+    at: [0.28, 0.85, 1.12],
+    fov: 46,
+    shift: [0.0, 0],
+    focal: 0.44,
+    aperture: 0.008,
+    push: [0, 0, 0],
+  },
+  // Out of the gate and up past the drum.
+  exit: {
+    eye: [0.2275, 1.02, 1.3],
+    at: [0.24, 0.96, 1.1],
+    fov: 40,
+    shift: [0, 0],
+    focal: 0.2,
+    aperture: 0.006,
+    push: [0, 0, 0],
   },
 };
 export type ShotName = Names;

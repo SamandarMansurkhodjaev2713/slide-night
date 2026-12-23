@@ -14,7 +14,6 @@ One law: **a cam, gravity and a spring.** Nothing on this site eases for the sak
 | Lamp          | Cold filament: colour follows heat, one flicker at 45 %                  | 1.1 s, once per tab                              |
 | Room lamp     | Exponential, faster on than off                                          | 80 ms on, 125 ms off                             |
 | Buttons       | The mount hangs 7 px into the slot, then falls through it                | 112 ms, the same fall                            |
-| Cat           | Breath at 14 a minute, an ear on every click                             |                                                  |
 
 The picture moves **down** when the mount goes **up**, because the lens turns it over.
 

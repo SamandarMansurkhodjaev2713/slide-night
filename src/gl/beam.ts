@@ -30,10 +30,10 @@ ${PHASE}
 uniform sampler2D uDepth;
 uniform mat4 uUnproject, uWorld;
 uniform vec3 uEye;
-uniform float uAir, uSeed;
+uniform float uAir, uSeed, uPart;
 float edge(vec2 uv, float s) { vec2 d = abs(uv - .5) * 2.; float w = .02 + .05 * (1. - s); return smoothstep(1. + w, 1. - w, d.x) * smoothstep(1. + w, 1. - w, d.y); }
 void main() {
-  vec4 v = uUnproject * vec4(vT * 2. - 1., texture(uDepth, vT).r * 2. - 1., 1.); v /= v.w;
+  vec4 v = uUnproject * vec4(vT * 2. - 1., texture(uDepth, vT * uPart).r * 2. - 1., 1.); v /= v.w;
   float far = length(v.xyz); vec3 d = normalize(mat3(uWorld) * v.xyz), o = uEye - uLens;
   // Clip the ray to the pyramid of light, then walk only the part inside it.
   vec3 c = vec3(uRect.xy, uWall) - uLens; vec2 h = uRect.zw * 1.05; float t0 = .02, t1 = far;
@@ -110,6 +110,7 @@ export class Beam {
         uEye: { value: new Vector3() },
         uAir: { value: 0.05 },
         uSeed: { value: 0 },
+        uPart: { value: 1 },
       },
       { STEPS: steps },
     );

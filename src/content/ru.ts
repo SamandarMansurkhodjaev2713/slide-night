@@ -2,7 +2,7 @@ import type { Content } from './en';
 
 export const ru: Content = {
   lang: 'ru',
-  other: { label: 'Eng', name: 'English version', lang: 'en' },
+  other: { label: 'English', name: 'English version', lang: 'en' },
   meta: {
     title: 'Slide Night. Ваши слайды снова на стене',
     description:
@@ -12,7 +12,7 @@ export const ru: Content = {
   },
   nav: {
     skip: 'Сразу к заказу коробки',
-    menu: 'Магазин слайдов',
+    menu: 'Все слайды',
     menuTitle: 'Весь магазин',
     close: 'Вернуться к экрану',
     lightsOn: 'Включить свет',
@@ -23,6 +23,7 @@ export const ru: Content = {
     next: 'Следующий слайд',
     back: 'Предыдущий слайд',
     box: 'Хочу коробку',
+    told: 'Теперь страница на русском',
   },
   slots: [
     ['С начала', 'титры'],
@@ -134,7 +135,7 @@ export const ru: Content = {
   lights: {
     h: 'Это был последний',
     p: 'Кто-нибудь обязательно скажет, что где-то есть ещё коробка. Найдётся, присылайте.',
-    alt: 'Свет включён. Диван, кот на ковре, проектор и картонная коробка для слайдов.',
+    alt: 'Свет включён. Диван, на ковре подушка со вмятиной от кота, проектор и картонная коробка для слайдов.',
   },
   order: {
     h: 'Хочу коробку',

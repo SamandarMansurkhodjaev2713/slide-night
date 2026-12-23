@@ -1,6 +1,6 @@
 import type { Evening } from '../scene';
 import { recall, remember } from '../state/store';
-import { $, $$, type Strings } from './dom';
+import { $, $$, onLanguage, type Strings } from './dom';
 import { develop, quarter } from './photo';
 
 const open = (src: string): Promise<HTMLImageElement> =>
@@ -21,9 +21,14 @@ export function yours(scene: () => Evening | null, t: Strings): void {
   if (!input || !error || !button || !title || !slot) return;
   let photo: HTMLCanvasElement | null = null;
 
+  const name = (): void => {
+    title.textContent = (photo ? title.dataset['full'] : title.dataset['empty']) ?? '';
+    error.textContent = '';
+  };
+  onLanguage(name);
   const show = (): void => {
     for (const g of $$('.gate[data-state]')) g.hidden = (g.dataset['state'] === 'full') !== !!photo;
-    title.textContent = (photo ? title.dataset['full'] : title.dataset['empty']) ?? '';
+    name();
     scene()?.setPhoto(photo);
     const flat = $<HTMLImageElement>('.still img', slot);
     if (flat && photo) {
