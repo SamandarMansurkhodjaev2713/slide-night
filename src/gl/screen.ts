@@ -152,7 +152,13 @@ export class Screen {
     this.picture.scale.set(r.z * 2, r.w * 2, 1);
     this.clear();
     const [w, h] = [r.z * 2, r.w * 2];
-    const put = (g: BoxGeometry | CylinderGeometry, x: number, y: number, dz: number, m = this.black) => {
+    const put = (
+      g: BoxGeometry | CylinderGeometry,
+      x: number,
+      y: number,
+      dz: number,
+      m = this.black,
+    ) => {
       const mesh = new Mesh(g, m);
       mesh.position.set(r.x + x, r.y + y, z + dz);
       this.frame.add(mesh);
@@ -164,15 +170,28 @@ export class Screen {
     put(new BoxGeometry(w, b, 0.006), 0, h / 2 + b / 2, 0);
     put(new BoxGeometry(w, b, 0.006), 0, -h / 2 - b / 2, 0);
     const across = (radius: number, y: number, length: number, m = this.steel) => {
-      put(new CylinderGeometry(radius, radius, length, 20), 0, y, -0.005, m).rotation.z = Math.PI / 2;
+      put(new CylinderGeometry(radius, radius, length, 20), 0, y, -0.005, m).rotation.z =
+        Math.PI / 2;
     };
     across(0.011, h / 2 + b + 0.008, w + 0.12);
     across(0.03, -h / 2 - b - 0.03, w + 0.16);
     const foot = r.y - h / 2 - b - 0.03;
-    put(new CylinderGeometry(0.012, 0.012, h + foot, 16), 0, (h / 2 + b) / 2 - (h / 2 + foot) / 2 + 0.02, -0.05, this.steel);
+    put(
+      new CylinderGeometry(0.012, 0.012, h + foot, 16),
+      0,
+      (h / 2 + b) / 2 - (h / 2 + foot) / 2 + 0.02,
+      -0.05,
+      this.steel,
+    );
     for (let k = 0; k < 3; k++) {
       const a = k * 2.094 + 0.52;
-      const leg = put(new CylinderGeometry(0.008, 0.008, foot * 1.02, 12), Math.cos(a) * foot * 0.36, -r.y + foot * 0.42, -0.05 + Math.sin(a) * foot * 0.36, this.steel);
+      const leg = put(
+        new CylinderGeometry(0.008, 0.008, foot * 1.02, 12),
+        Math.cos(a) * foot * 0.36,
+        -r.y + foot * 0.42,
+        -0.05 + Math.sin(a) * foot * 0.36,
+        this.steel,
+      );
       leg.rotation.set(-Math.sin(a) * 0.68, 0, Math.cos(a) * 0.68);
     }
   }

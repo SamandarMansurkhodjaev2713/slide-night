@@ -14,7 +14,11 @@ export const euros = (n: number, lang: 'en' | 'ru'): string => {
 };
 
 export const count = (n: number, lang: 'en' | 'ru'): string =>
-  lang === 'ru' ? (n < 10000 && n > 999 ? n.toString().replace(/(\d)(\d{3})$/, '$1\u00a0$2') : `${n}`) : n.toLocaleString('en-US');
+  lang === 'ru'
+    ? n < 10000 && n > 999
+      ? n.toString().replace(/(\d)(\d{3})$/, '$1\u00a0$2')
+      : `${n}`
+    : n.toLocaleString('en-US');
 
 export const slidesWord = (n: number, lang: 'en' | 'ru'): string => {
   if (lang === 'en') return n === 1 ? 'slide' : 'slides';

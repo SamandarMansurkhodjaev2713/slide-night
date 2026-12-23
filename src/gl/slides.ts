@@ -67,7 +67,13 @@ function fit(g: CanvasRenderingContext2D, text: string, face: string, width: num
 const FACE = 'Chango, "Seymour One", sans-serif';
 
 /** Letters cut out of cream paper and photographed on coloured board, the way titles used to be made. */
-function letters(g: CanvasRenderingContext2D, text: string, x: number, y: number, tone = '#fff0cf') {
+function letters(
+  g: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  tone = '#fff0cf',
+) {
   const at = (dx: number, dy: number, blur: number, shade: string) => {
     g.save();
     g.shadowColor = shade;
@@ -84,8 +90,16 @@ function letters(g: CanvasRenderingContext2D, text: string, x: number, y: number
 
 function paper(g: CanvasRenderingContext2D, w: number, h: number, amount: number): void {
   for (let i = 0; i < 5200; i++) {
-    g.fillStyle = i % 2 ? `rgba(255,246,226,${Math.random() * amount})` : `rgba(12,4,0,${Math.random() * amount})`;
-    g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.4, 1 + Math.random() * 2.4);
+    g.fillStyle =
+      i % 2
+        ? `rgba(255,246,226,${Math.random() * amount})`
+        : `rgba(12,4,0,${Math.random() * amount})`;
+    g.fillRect(
+      Math.random() * w,
+      Math.random() * h,
+      1 + Math.random() * 2.4,
+      1 + Math.random() * 2.4,
+    );
   }
 }
 
@@ -114,7 +128,9 @@ function drawCard(card: Card, text: string, upright: boolean): HTMLCanvasElement
       g.restore();
     };
     const lake = h * (upright ? 0.66 : 0.62);
-    sheet('#f5a21c', () => g.arc(w * (upright ? 0.66 : 0.74), lake, h * (upright ? 0.21 : 0.31), 0, 7));
+    sheet('#f5a21c', () =>
+      g.arc(w * (upright ? 0.66 : 0.74), lake, h * (upright ? 0.21 : 0.31), 0, 7),
+    );
     sheet('#d8321a', () => {
       g.moveTo(-20, h + 20);
       g.lineTo(-20, lake + 12);
@@ -156,7 +172,9 @@ function drawCard(card: Card, text: string, upright: boolean): HTMLCanvasElement
       g.fillStyle = '#3a1c10';
       g.textAlign = 'center';
       const lines = text.split('|');
-      lines.forEach((line, i) => g.fillText(line, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 112 + 30));
+      lines.forEach((line, i) =>
+        g.fillText(line, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 112 + 30),
+      );
     }
   }
   return c;
@@ -211,7 +229,8 @@ export class SlideBox {
       crop[3] = 1 / ratio;
       crop[1] = (1 - crop[3]) / 2;
     }
-    const texture = image instanceof HTMLCanvasElement ? new CanvasTexture(image) : new Texture(image);
+    const texture =
+      image instanceof HTMLCanvasElement ? new CanvasTexture(image) : new Texture(image);
     texture.colorSpace = SRGBColorSpace;
     texture.minFilter = LinearMipmapLinearFilter;
     texture.anisotropy = 4;

@@ -41,7 +41,12 @@ export class Cycle {
   }
 
   get resting(): boolean {
-    return this.phase === 'rest' && Math.abs(this.focus) < 0.004 && Math.abs(this.speed) < 0.02 && this.popped;
+    return (
+      this.phase === 'rest' &&
+      Math.abs(this.focus) < 0.004 &&
+      Math.abs(this.speed) < 0.02 &&
+      this.popped
+    );
   }
 
   request(index: number): void {

@@ -45,7 +45,7 @@ void main() {
   }
   float zl = -o.z / d.z, zw = (uWall - uEye.z) / d.z; t0 = max(t0, min(zl, zw)); t1 = min(t1, max(zl, zw));
   if (t1 <= t0) { frag = vec4(0); return; }
-  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uSeed); vec3 sum = vec3(0); float dt = (t1 - t0) / float(STEPS);
+  float j = hash(gl_FragCoord.xy + floor(uSeed * 61.) * 17.); vec3 sum = vec3(0); float dt = (t1 - t0) / float(STEPS);
   for (int i = 0; i < STEPS; i++) {
     vec3 P = uEye + d * (t0 + (float(i) + j) * dt), q = along(P); float s = q.z;
     vec3 col = textureLod(uSlide, film(clamp(q.xy + vec2(0, uDrop), .01, .99)), 5.2).rgb * edge(q.xy, s);

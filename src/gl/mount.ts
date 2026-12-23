@@ -116,7 +116,11 @@ void main() {
   frag = vec4(a * E + .03 * mirror(vP, reflect(-V, N), .5) * open, 1.);
 }`;
 
-export function mountMaterial(light: Light, print: CanvasTexture | null, slot: [number, number, number]) {
+export function mountMaterial(
+  light: Light,
+  print: CanvasTexture | null,
+  slot: [number, number, number],
+) {
   return new ShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: VERTEX,

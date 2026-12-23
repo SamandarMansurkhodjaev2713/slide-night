@@ -7,7 +7,6 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
-  TorusGeometry,
 } from 'three';
 import { BEAM, LIGHT } from './glsl';
 import type { Light } from './light';
@@ -35,15 +34,15 @@ void main() {
     vec2 uv = vQ.xy / vec2(${MOUNT.w.toFixed(4)}, ${MOUNT.h.toFixed(4)}) + .5; uv.y = 1. - uv.y; // as seen from the lens: on its head
     float r = length(vQ.xy) / .024, speck = smoothstep(.93, .97, noise(uv * vec2(90., 60.)) * noise(uv * 27.) * 1.25);
     vec3 c = textureLod(uSlide, film(uv), 1.).rgb; vec3 G = reflect(-V, N);
-    col = c * lamp * 2.1 * (1. - .4 * r * r) * uShutter * (1. - .8 * speck) + vec3(.8, .9, 1.) * .012 * pow(max(0., G.y), 3.);
+    col = c * mix(lamp, vec3(1), .4) * 5.2 * (1. - .4 * r * r) * uShutter * (1. - .8 * speck) + vec3(.8, .9, 1.) * .012 * pow(max(0., G.y), 3.);
   } else {
     vec3 a = uTint; if (uKind > .5) a *= texture(uPrint, vQ.xy / ${MOUNT.side.toFixed(4)} + .5).rgb;
     // The light that matters comes through the window; what little reaches the front has bounced off the lens.
-    vec3 through = slide(9.) * uShutter; vec3 L = vec3(0, 0, .055) - vP; float l = dot(L, L);
-    vec3 E = through * .00125 / l * (max(0., dot(N, normalize(L))) + .12);
+    vec3 through = mix(slide(9.), vec3(.30, .23, .17), .55) * uShutter; vec3 L = vec3(.012, .012, .034) - vP; float l = dot(L, L);
+    vec3 E = through * .0062 / l * (max(0., dot(N, normalize(L))) + .12);
     vec3 B = vec3(clamp(vP.x, -.017, .017), clamp(vP.y, -.011, .011), -.004) - vP; float b = dot(B, B);
-    E += lamp * uShutter * .00006 / (b + .00001) * max(0., dot(N, normalize(B)));
-    E += lamp * uShutter * .05 * pow(max(0., 1. - abs(dot(N, V))), 3.) + vec3(.10, .14, .22) * .05 * (.5 + .5 * N.y);
+    E += lamp * uShutter * .00028 / (b + .00001) * max(0., dot(N, normalize(B)));
+    E += lamp * uShutter * .30 * pow(max(0., 1. - abs(dot(N, V))), 3.) + vec3(.10, .14, .22) * .12 * (.5 + .5 * N.y);
     vec3 H = reflect(-V, N); float s = pow(max(0., dot(H, normalize(vec3(-.4, .75, .5)))), mix(60., 6., uRough));
     col = a * E + (through * .9 + vec3(.10, .13, .2) * .3) * s * mix(.35, .03, uRough);
   }
@@ -91,14 +90,14 @@ export class Gate {
     for (const s of [-1, 1]) {
       add(new BoxGeometry(0.0032, 0.12, 0.006), steel, s * 0.0272, 0, 0);
       add(new BoxGeometry(0.0062, 0.12, 0.0012), steel, s * 0.0262, 0, 0.0034);
-      add(new BoxGeometry(0.0022, 0.034, 0.0007), steel, s * 0.0218, 0.002, 0.0024).rotation.x = 0.05;
+      add(new BoxGeometry(0.0022, 0.034, 0.0007), steel, s * 0.0218, 0.002, 0.0024).rotation.x =
+        0.05;
       for (const y of [-0.031, 0.031]) {
-        const screw = add(new CircleGeometry(0.0021, 20), steel, s * 0.034, y, -0.0037);
+        const screw = add(new CircleGeometry(0.0013, 20), steel, s * 0.034, y, -0.0037);
         screw.rotation.z = y * 40 + s;
       }
     }
     add(new BoxGeometry(0.052, 0.0025, 0.006), steel, 0, -0.0264, 0);
-    add(new TorusGeometry(0.047, 0.006, 16, 64), black, 0, 0, 0.085);
     const card = material(1, [0.8, 0.8, 0.8], 0.95);
     const print = card.uniforms['uPrint'];
     if (print) print.value = mountPrint(label.number, label.stamp, label.note);

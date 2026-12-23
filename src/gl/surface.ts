@@ -1,4 +1,4 @@
-import { Color, DoubleSide, GLSL3, ShaderMaterial, type Texture, Vector3 } from 'three';
+import { Color, DoubleSide, FrontSide, GLSL3, ShaderMaterial, type Texture, Vector3 } from 'three';
 import { LIGHT } from './glsl';
 import type { Light } from './light';
 
@@ -28,7 +28,14 @@ const RECIPES: Record<string, Recipe> = {
   throw: { tint: '#c9b48a', other: '#c9b48a', rough: 1, relief: 'cloth', scale: 3, depth: 0.003 },
   wood: { tint: '#ffffff', rough: 0.33, spec: 0.045, map: 'wood', scale: 1.6 },
   tabletop: { tint: '#d9bfa6', rough: 0.24, spec: 0.05, map: 'wood', scale: 1.8 },
-  books: { tint: '#7d2f22', other: '#27484f', rough: 0.62, relief: 'cloth', scale: 14, depth: 0.0003 },
+  books: {
+    tint: '#7d2f22',
+    other: '#27484f',
+    rough: 0.62,
+    relief: 'cloth',
+    scale: 14,
+    depth: 0.0003,
+  },
   brass: { tint: '#c79a4e', rough: 0.3, metal: 1 },
   shade: { tint: '#e2c493', rough: 0.9, relief: 'cloth', scale: 9, depth: 0.0006 },
   curtain: { tint: '#8a6a3c', rough: 1, relief: 'cloth', scale: 6, depth: 0.0008 },
@@ -104,11 +111,15 @@ void main() {
   // Where the bake says the screen is hidden, its reflection is hidden too.
   float sum = a.r + a.g + a.b + b.r + b.g + b.b;
   vec3 off = vP - vec3(uRect.xy, uWall);
-  float seen = smoothstep(0., .05, sum * (3. + dot(off, off)));
+  float seen = smoothstep(.02, .16, sum * (3. + dot(off, off)));
   vec3 glossy = mirror(vP, reflect(-V, N), rough) * seen;
   // Metal shows the room, not a colour of its own: approximate the room by the light that reached this spot.
   vec3 col = albedo * (1. - uMetal) * E + F * glossy + F * E * mix(.35, 1.1, uMetal);
   col += uGlow * uTint * uLamp;
+#ifdef VENT
+  // Behind the cooling slots stands three hundred watts.
+  col += uLeak * step(.83, vP.y) * vec3(1., .62, .34) * (.5 + .5 * abs(dot(G, V)));
+#endif
   frag = vec4(col, 1.);
 }`;
 
@@ -128,7 +139,7 @@ export function surface(
   maps: Maps,
 ): ShaderMaterial {
   const r = RECIPES[name] ?? { tint: '#808080', rough: 0.8 };
-  const defines: Record<string, string> = {};
+  const defines: Record<string, string> = name === 'dark' ? { VENT: '' } : {};
   if (r.map) defines['MAP'] = '';
   if (r.relief) defines[r.relief.toUpperCase()] = '';
   return new ShaderMaterial({
@@ -137,7 +148,7 @@ export function surface(
     defines,
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    side: name === 'shade' || name === 'leaf' || name === 'curtain' ? DoubleSide : undefined,
+    side: name === 'shade' || name === 'leaf' || name === 'curtain' ? DoubleSide : FrontSide,
     uniforms: {
       ...light.uniforms,
       uA: { value: atlas.a },

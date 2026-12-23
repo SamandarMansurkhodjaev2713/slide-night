@@ -1,0 +1,143 @@
+import type { Machine } from '../audio/machine';
+import type { Evening } from '../scene';
+import { indexOf } from '../state/deck';
+import { $, $$, calm, strings } from './dom';
+
+export interface Path {
+  current(): number;
+  /** Bring the words of one slide up. Called in the dark. */
+  show(index: number): void;
+  attach(): void;
+  to(index: number, now?: boolean): void;
+}
+
+/** The page is a strip of slides. Scrolling passes them; each one that reaches the middle is a click. */
+export function stations(scene: () => Evening | null, machine: Machine): Path {
+  const slots = $$('.slot');
+  const root = document.documentElement;
+  const current = (): number => {
+    const middle = innerHeight / 2;
+    let best = 0;
+    slots.forEach((s, i) => {
+      if (s.getBoundingClientRect().top <= middle) best = i;
+    });
+    return best;
+  };
+  const to = (i: number, now = false): void => {
+    const s = slots[i];
+    if (!s) return;
+    const smooth = !now && !calm.matches;
+    scrollTo({
+      top: s.getBoundingClientRect().top + scrollY,
+      behavior: smooth ? 'smooth' : 'instant',
+    });
+  };
+  const show = (index: number): void => {
+    slots.forEach((s, i) => s.classList.toggle('on', i === index));
+    root.dataset['slide'] = slots[index]?.id ?? '';
+  };
+
+  const lights = $<HTMLButtonElement>('[data-lights]');
+  const label = (): void => {
+    const on = scene()?.lightsOn ?? false;
+    if (!lights) return;
+    lights.textContent = strings.lights[on ? 1 : 0];
+    lights.setAttribute('aria-pressed', String(on));
+  };
+
+  const attach = (): void => {
+    let ticking = false;
+    let known = scene()?.index ?? 0;
+    const read = (): void => {
+      ticking = false;
+      const e = scene();
+      if (!e) return;
+      const i = current();
+      const r = slots[i]?.getBoundingClientRect();
+      if (r) e.progress = Math.min(1, Math.max(0, (innerHeight / 2 - r.top) / r.height));
+      if (i === known) return;
+      known = i;
+      e.lights(null);
+      e.go(i);
+      label();
+    };
+    addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) requestAnimationFrame(read);
+        ticking = true;
+      },
+      { passive: true },
+    );
+    read();
+
+    // Tab walks through every slide, seen or not: bring the slide along.
+    for (const [i, s] of slots.entries())
+      s.addEventListener('focusin', () => {
+        if (i !== current()) to(i, true);
+      });
+    lights?.addEventListener('click', () => {
+      const e = scene();
+      e?.lights(!e.lightsOn);
+      label();
+    });
+    for (const b of $$('[data-step]'))
+      b.addEventListener('click', () =>
+        to(Math.min(slots.length - 1, Math.max(0, current() + Number(b.dataset['step'])))),
+      );
+    addEventListener('keydown', (k) => {
+      if (k.metaKey || k.ctrlKey || k.altKey || $('dialog[open]')) return;
+      if ((k.target as Element).closest('input, select, textarea')) return;
+      const step = k.key === 'ArrowRight' ? 1 : k.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      k.preventDefault();
+      to(Math.min(slots.length - 1, Math.max(0, current() + step)));
+    });
+    for (const a of $$<HTMLAnchorElement>('main a[href^="#"], .word[href^="#"]'))
+      a.addEventListener('click', (c) => {
+        const i = indexOf(a.hash.slice(1));
+        if (i < 0) return;
+        c.preventDefault();
+        to(i, true);
+        slots[i]?.querySelector<HTMLElement>('h1, h2')?.focus();
+      });
+
+    const wipe = $<HTMLInputElement>('#wipe');
+    const clean = (): void => {
+      if (!wipe) return;
+      scene()?.wipe(Number(wipe.value) / 100);
+      wipe.setAttribute('aria-valuetext', `${wipe.value}${strings.cleaned}`);
+    };
+    wipe?.addEventListener('input', clean);
+    clean();
+    hand(scene, machine);
+  };
+  show(current());
+  return { current, show, attach, to };
+}
+
+/** The pointer is a hand in the beam. A press on empty air folds it into the next animal. */
+function hand(scene: () => Evening | null, machine: Machine): void {
+  const at = (e: PointerEvent): [number, number] => [
+    (e.clientX / innerWidth) * 2 - 1,
+    1 - (e.clientY / innerHeight) * 2,
+  ];
+  const busy = (e: Event): boolean =>
+    !!(e.target as Element).closest('a, button, input, label, summary, details, dialog, .say');
+  addEventListener('pointermove', (e) => scene()?.point(...at(e), !busy(e) && !$('dialog[open]')), {
+    passive: true,
+  });
+  document.documentElement.addEventListener('pointerleave', () => scene()?.point(0, 0, false));
+  addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'mouse') scene()?.point(0, 0, false);
+  });
+  addEventListener('pointercancel', () => scene()?.point(0, 0, false));
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' && !busy(e)) scene()?.point(...at(e), true);
+  });
+  addEventListener('click', (e) => {
+    if (busy(e) || $('dialog[open]')) return;
+    scene()?.fold();
+    machine.play('switch');
+  });
+}

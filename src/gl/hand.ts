@@ -118,7 +118,9 @@ export class Hand {
     const beat = this.time % 3.2;
     const open = beat < 1 ? Math.max(0, Math.sin(beat * Math.PI * 4)) : 0;
     const bones = pose.bones.map((b, i): Bone =>
-      i === 5 ? [b[0], b[1], b[2], b[3] - open * 0.03, b[4] + open * 0.02, b[5] - open * 0.07, b[6]] : b,
+      i === 5
+        ? [b[0], b[1], b[2], b[3] - open * 0.03, b[4] + open * 0.02, b[5] - open * 0.07, b[6]]
+        : b,
     );
     return { ...pose, bones };
   }
@@ -151,7 +153,14 @@ export class Hand {
       const size = 0.62;
       const pose = this.current();
       const reach = 0.52;
-      c.setTransform(unit * squeeze * size, 0, 0, -unit * size, this.at[0] * W, (1 - this.at[1]) * H + reach * unit * size);
+      c.setTransform(
+        unit * squeeze * size,
+        0,
+        0,
+        -unit * size,
+        this.at[0] * W,
+        (1 - this.at[1]) * H + reach * unit * size,
+      );
       for (const [x0, y0, x1, y1, x2, y2, w] of pose.bones) {
         c.lineWidth = w;
         c.beginPath();
@@ -170,7 +179,12 @@ export class Hand {
   }
 
   /** It is on its way somewhere. Only the back, the ears and the tail reach into the light. */
-  private drawCat(c: CanvasRenderingContext2D, unit: number, squeeze: number, aspect: number): void {
+  private drawCat(
+    c: CanvasRenderingContext2D,
+    unit: number,
+    squeeze: number,
+    aspect: number,
+  ): void {
     const x = -0.6 + this.cat * (aspect + 1.2);
     const step = Math.sin(this.time * 7) * 0.006;
     c.setTransform(unit * squeeze, 0, 0, -unit, x * unit * squeeze, H);

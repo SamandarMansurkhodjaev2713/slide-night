@@ -29,7 +29,7 @@ import { Tray } from './tray';
 
 const RECT = { wide: [0, 1.42, 1.05, 0.7], tall: [0, 1.4, 0.55, 0.825] } as const;
 /** Light per unit of picture: the bake used 10 W lamps, 6.5 W/sr/m2 each; the rest is the eye getting used to the dark. */
-const ADAPTED = 4.6 / 6.5;
+const ADAPTED = 6.6 / 6.5;
 
 export interface Label {
   number: string;
@@ -46,8 +46,9 @@ export class Stage {
   readonly tray: Tray;
   /** Lamp of the projector, 0..1. */
   lamp = 0;
-  /** Lamp of the room. */
+  /** Lamp of the room: where the switch stands, and how hot the filament is by now. */
   bulb = 0;
+  private glow = 0;
   wipe = 0.5;
   burn = 0;
   fade = 1;
@@ -153,6 +154,8 @@ export class Stage {
       c.width = c.height = side;
       c.getContext('2d')?.drawImage(image, 0, 0, side, side);
       const t = new Texture(c);
+      // glTF counts V from the top.
+      t.flipY = false;
       t.generateMipmaps = false;
       t.minFilter = t.magFilter;
       t.needsUpdate = true;
@@ -251,6 +254,7 @@ export class Stage {
     this.time += dt;
     const { light, screen, post, camera, shot } = this;
     const lamp = this.lamp;
+    this.glow = this.still ? this.bulb : ease(this.glow, this.bulb, this.bulb ? 13 : 8, dt);
     // Filament colour follows its heat.
     const warm = [1, 0.66 + 0.29 * lamp, 0.3 + 0.56 * lamp] as const;
     light.set('uTime', this.time);
@@ -273,17 +277,26 @@ export class Stage {
       zone.g *= gain * warm[1];
       zone.b *= gain * warm[2];
     });
-    light.color('uLamp').setRGB(1, 0.7, 0.4).multiplyScalar(this.bulb * 3.1);
-    light.color('uLeak').setRGB(1, 0.62, 0.28).multiplyScalar(lamp * 1.5);
+    light
+      .color('uLamp')
+      .setRGB(1, 0.7, 0.4)
+      .multiplyScalar(this.glow * 3.1);
+    light
+      .color('uLeak')
+      .setRGB(1, 0.62, 0.28)
+      .multiplyScalar(lamp * 3.4);
     light.color('uMoon').setRGB(0.1, 0.17, 0.34).multiplyScalar(0.42);
 
     this.look.x = ease(this.look.x, this.still ? 0 : this.pointer.x, 2.2, dt);
     this.look.y = ease(this.look.y, this.still ? 0 : this.pointer.y, 2.2, dt);
-    this.place(dt);
+    this.place();
 
     this.hand.update(dt, light.rect().z / light.rect().w);
     light.set('uHandOn', 1);
-    this.furs.cat.set('uBreath', this.still ? 0 : Math.sin(this.time * 1.5) * 0.5 + 0.5 * Math.sin(this.time * 1.5) ** 3);
+    this.furs.cat.set(
+      'uBreath',
+      this.still ? 0 : Math.sin(this.time * 1.5) * 0.5 + 0.5 * Math.sin(this.time * 1.5) ** 3,
+    );
     this.twitch *= Math.exp(-dt * 5);
     this.furs.cat.set('uTwitch', this.twitch * Math.sin(this.twitch * 26));
     this.tray.turn = cycle.turn;
@@ -306,7 +319,7 @@ export class Stage {
       this.renderer.clear();
     } else {
       this.beam.air.set('uSeed', this.still ? 0 : (this.time * 7.31) % 1);
-      this.beam.air.set('uAir', this.bulb > 0.5 ? 0.012 : 0.03);
+      this.beam.air.set('uAir', 0.03 - 0.018 * this.glow);
       this.beam.render(this.renderer, camera, post.scene.depthTexture, post.air);
     }
     post.set('uFocal', shot.focal);
@@ -318,7 +331,7 @@ export class Stage {
     post.render(this.renderer, camera);
   }
 
-  private place(dt: number): void {
+  private place(): void {
     const { camera, shot } = this;
     const [w, h] = this.size;
     const aspect = w / h;
@@ -333,7 +346,10 @@ export class Stage {
     const reach = shot.gate ? 0.004 : 0.05;
     const eye = new Vector3(...shot.eye).addScaledVector(new Vector3(...shot.push), p);
     const at = new Vector3(...shot.at);
-    const side = new Vector3().subVectors(at, eye).cross(new Vector3(0, 1, 0)).normalize();
+    const side = new Vector3()
+      .subVectors(at, eye)
+      .cross(new Vector3(0, 1, 0))
+      .normalize();
     const drift = shot.gate ? sway * 0.05 : sway;
     eye.addScaledVector(side, this.look.x * reach + drift);
     eye.y += this.look.y * reach * 0.6 + drift * 0.7;
@@ -348,13 +364,14 @@ export class Stage {
     e[9] = (e[9] ?? 0) - shot.shift[1];
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
-    void dt;
   }
 
   /** Corners of the picture in CSS pixels, for words that belong on the screen. */
   corner(u: number, v: number): [number, number] {
     const r = this.light.rect();
-    const p = new Vector3(r.x + (u * 2 - 1) * r.z, r.y + (v * 2 - 1) * r.w, -2.55).project(this.camera);
+    const p = new Vector3(r.x + (u * 2 - 1) * r.z, r.y + (v * 2 - 1) * r.w, -2.55).project(
+      this.camera,
+    );
     return [((p.x + 1) / 2) * this.size[0], ((1 - p.y) / 2) * this.size[1]];
   }
 

@@ -31,7 +31,7 @@ const FINAL = /* glsl */ `
 uniform sampler2D uScene, uDepth, uAir, uGlow;
 uniform vec2 uSize, uNearFar;
 uniform float uFocal, uAperture, uMax, uTime, uExposure, uFade, uGrain, uPixel;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float metres(vec2 uv) { float z = texture(uDepth, uv).r; return uNearFar.x * uNearFar.y / (uNearFar.y - z * (uNearFar.y - uNearFar.x)); }
 float circle(float d) { return min(uAperture * abs(d - uFocal) / d * uPixel, uMax); }
 void main() {
@@ -50,15 +50,18 @@ void main() {
 #endif
   vec3 glow = texture(uGlow, vT).rgb;
   // Halation: light scatters back through the film base, and red travels furthest.
-  col += texture(uAir, vT).rgb + glow * vec3(.115, .074, .052);
+  // The air is marched at half size with a scattered start; four taps hide the scatter.
+  vec2 px = 1.6 / uSize;
+  vec3 air = (texture(uAir, vT + px * vec2(1, .4)).rgb + texture(uAir, vT + px * vec2(-.4, 1)).rgb + texture(uAir, vT - px * vec2(1, .4)).rgb + texture(uAir, vT - px * vec2(-.4, 1)).rgb) * .25;
+  col += air + glow * vec3(.115, .074, .052);
   col *= uExposure;
   vec2 v = (vT - .5) * vec2(uSize.x / uSize.y, 1.); col *= 1. - .34 * smoothstep(.35, 1.15, length(v));
   // Straight through the middle, a soft shoulder near white, a hair of lift in the blacks.
   col = mix(col, .72 + .28 * tanh((col - .72) / .5), step(.72, col));
   col = pow(max(col, 0.), vec3(1. / 2.2));
   float l = dot(col, vec3(.3, .59, .11)), t = floor(uTime * 24.);
-  float g = hash(floor(gl_FragCoord.xy / 1.25) + t * 7.13) + hash(floor(gl_FragCoord.xy / 1.25) + t * 3.71 + 40.) - 1.;
-  col += g * uGrain * (.035 + .085 * sqrt(max(l, 0.)) * (1. - l));
+  float g = hash(gl_FragCoord.xy + mod(t, 97.) * 7.) + hash(gl_FragCoord.xy + mod(t, 89.) * 13. + 40.) - 1.;
+  col += g * uGrain * (.028 + .075 * sqrt(max(l, 0.)) * (1. - l));
   frag = vec4(col * uFade + vec3(.012, .010, .013) * (.6 + .4 * g * uGrain), 1.);
 }`;
 
@@ -143,7 +146,10 @@ export class Post {
     this.bytes = w * h * (8 + 4 + samples * 12 + 2 + 8 * 0.67);
   }
 
-  set(name: 'uFocal' | 'uAperture' | 'uPixel' | 'uTime' | 'uExposure' | 'uFade' | 'uGrain', v: number) {
+  set(
+    name: 'uFocal' | 'uAperture' | 'uPixel' | 'uTime' | 'uExposure' | 'uFade' | 'uGrain',
+    v: number,
+  ) {
     this.final.set(name, v);
   }
 
