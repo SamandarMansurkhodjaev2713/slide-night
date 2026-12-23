@@ -1,10 +1,17 @@
 import { type PerspectiveCamera, Vector3 } from 'three';
+import type { Stand } from './place';
 import type { Shot } from './shots';
 
 /** Critically damped: can be turned round halfway without a jolt. */
 export class Glide {
   value = 0;
   private speed = 0;
+
+  /** Be there at once. */
+  stop(at: number): void {
+    this.value = at;
+    this.speed = 0;
+  }
 
   step(goal: number, rate: number, dt: number): void {
     const gap = this.value - goal;
@@ -69,6 +76,20 @@ export class View {
     this.air = mix(this.air, shot.air ?? 1);
   }
 
+  /** The same journey with no table entry at its end: k of the way to a place that is worked out as one goes. */
+  step(to: Stand, tan: number, k: number): void {
+    this.eye.lerp(to.eye, k);
+    this.at.lerp(to.at, k);
+    const mix = (a: number, b: number): number => a + (b - a) * k;
+    this.fov = mix(this.fov, (Math.atan(tan) * 360) / Math.PI);
+    this.shift[0] *= 1 - k;
+    this.shift[1] *= 1 - k;
+    this.focal = mix(this.focal, to.focal);
+    this.aperture = mix(this.aperture, to.aperture);
+    this.exposure = mix(this.exposure, 1);
+    this.air = mix(this.air, 0.12);
+  }
+
   /** Lean sideways and up without changing what the camera looks at. */
   lean(x: number, y: number): void {
     this.side.subVectors(this.at, this.eye).cross(UP).normalize();
@@ -76,14 +97,18 @@ export class View {
     this.eye.y += y;
   }
 
-  apply(camera: PerspectiveCamera, aspect: number, reference: number, inside: boolean): void {
+  apply(
+    camera: PerspectiveCamera,
+    aspect: number,
+    reference: number,
+    range: readonly [number, number],
+  ): void {
     const half = Math.tan((this.fov * Math.PI) / 360);
     // A narrower frame keeps the width of the shot, a wider one keeps the height.
     const tan = aspect < reference ? (half * reference) / aspect : half;
     camera.fov = (Math.atan(tan) * 360) / Math.PI;
     camera.aspect = aspect;
-    camera.near = inside ? 0.004 : 0.03;
-    camera.far = inside ? 2 : 14;
+    [camera.near, camera.far] = range;
     camera.position.copy(this.eye);
     camera.up.copy(UP);
     camera.lookAt(this.at);

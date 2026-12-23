@@ -13,6 +13,9 @@ One law: **a cam, gravity and a spring.** Nothing on this site eases for the sak
 | Film pops     | 2.3 s in the heat and the film bows; the lens follows it                 | 220 ms                                           |
 | Lamp          | Cold filament: colour follows heat, one flicker at 45 %                  | 1.1 s, once per tab                              |
 | Room lamp     | Exponential, faster on than off                                          | 80 ms on, 125 ms off                             |
+| Opening       | One critically damped camera move; focus swings with a dying cosine      | 2.4 s, then 0.48 s on every later visit          |
+| Fan           | Critically damped, can be turned round halfway; slides leave 40 ms apart | about 700 ms open, 450 ms shut                   |
+| Slide over    | Half a turn about its own axis, out of the gate                          | 300 ms, 0.8 s with the drop and the focus        |
 | Buttons       | The mount hangs 7 px into the slot, then falls through it                | 112 ms, the same fall                            |
 
 The picture moves **down** when the mount goes **up**, because the lens turns it over.

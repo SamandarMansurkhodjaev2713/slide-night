@@ -32,6 +32,12 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     for (let i = 0; i < slots.length; i++) if ((tops[i] ?? 0) <= middle) best = i;
     return best;
   };
+  /** The middle of the far half of a slide that can be walked into. */
+  const into = (i: number): void => {
+    const top = tops[i] ?? 0;
+    const end = (tops[i + 1] ?? top) - top;
+    scrollTo({ top: top + end * 0.76 - tall / 2, behavior: 'smooth' });
+  };
   const to = (i: number, now = false): void => {
     if (!slots[i]) return;
     scrollTo({ top: tops[i] ?? 0, behavior: now || calm.matches ? 'instant' : 'smooth' });
@@ -59,11 +65,15 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
       const from = tops[i] ?? 0;
       const share = (scrollY + tall / 2 - from) / Math.max(1, (tops[i + 1] ?? from) - from);
       e.progress = Math.min(1, Math.max(0, share));
-      if (i === known) return;
-      known = i;
-      e.lights(null);
-      e.go(i);
-      label();
+      if (i !== known) {
+        known = i;
+        e.lights(null);
+        e.go(i);
+        label();
+      }
+      // The first third of a deep slide is the room, the last third is the place itself.
+      const deep = slots[i]?.dataset['deep'] !== undefined;
+      e.wish = deep ? Math.min(1, Math.max(0, (share - 0.3) / 0.4)) : 0;
     };
     addEventListener('scroll', read, { passive: true });
     read();
@@ -86,6 +96,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     addEventListener('keydown', (k) => {
       if (k.metaKey || k.ctrlKey || k.altKey || $('dialog[open]')) return;
       if ((k.target as Element).closest('input, select, textarea')) return;
+      if (k.key === 'Escape' && root.classList.contains('in')) return to(current());
       const step = k.key === 'ArrowRight' ? 1 : k.key === 'ArrowLeft' ? -1 : 0;
       if (!step) return;
       k.preventDefault();
@@ -99,6 +110,9 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
         to(i, true);
         slots[i]?.querySelector<HTMLElement>('h1, h2')?.focus();
       });
+
+    for (const b of $$('[data-enter]')) b.addEventListener('click', () => into(current()));
+    for (const b of $$('[data-leave]')) b.addEventListener('click', () => to(current()));
 
     const wipe = $<HTMLInputElement>('#wipe');
     const clean = (): void => {
@@ -122,6 +136,7 @@ function hand(scene: () => Evening | null, machine: Machine): void {
     1 - (e.clientY / innerHeight) * 2,
   ];
   const busy = (e: Event): boolean =>
+    document.documentElement.classList.contains('in') ||
     !!(e.target as Element).closest('a, button, input, label, summary, details, dialog, .say');
   addEventListener('pointermove', (e) => scene()?.point(...at(e), !busy(e) && !$('dialog[open]')), {
     passive: true,

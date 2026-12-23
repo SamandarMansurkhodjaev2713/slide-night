@@ -185,7 +185,7 @@ def furniture():
         ok, p, *_ = bpy.context.scene.ray_cast(dg, Vector(o_), Vector(d_), distance=far); return p if ok else None
     vs = []; fs = []; n, q = 30, 56; uv = []; path = []
     for i in range(n + 1):
-        x = sx + .20 + .50 * i / n; line = [(sy - .432, .37 + .30 * k / 8) for k in range(9)]
+        x = sx + .31 + .50 * i / n; line = [(sy - .432, .37 + .30 * k / 8) for k in range(9)]
         for k in range(1, 15):
             y = sy - .432 + .36 * k / 15; p = hit((x, y, 1.4), (0, 0, -1), .9); line.append((y, (p.z if p else .72)))
         for k in range(8):
@@ -194,20 +194,23 @@ def furniture():
     def ease_(a, m_):  # cloth bridges the gaps: neighbours pull each other out of every hollow
         for _ in range(m_): a = [[(sum(a[min(max(i + d, 0), n)][k][0] for d in (-1, 0, 1)) / 3, max(sum(a[min(max(i + d, 0), n)][k][1] for d in (-1, 0, 1)) / 3, a[i][k][1] if 8 < k < 23 else 0)) for k in range(len(a[0]))] for i in range(n + 1)]
         return a
-    path = ease_(path, 5)
+    path = ease_(path, 14)
     for i in range(n + 1):
         line = path[i]; run = [0]
         for a, b in zip(line, line[1:]): run.append(run[-1] + math.dist(a, b))
         for j in range(q + 1):
             u = i / n; s = j / q * run[-1]; k = max(1, next((e for e, r_ in enumerate(run) if r_ >= s), len(run) - 1)); f = (s - run[k - 1]) / max(run[k] - run[k - 1], 1e-6)
             a, b = line[k - 1], line[k]; y, z = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
-            t_ = Vector((b[0] - a[0], b[1] - a[1])).normalized(); off = .012 + abs(noise.noise(Vector((u * 5, s * 4, 3)))) * .016 + .006 * (1 + math.sin(u * 21 + 2 * math.sin(s * 5)))
-            vs.append((sx + .20 + .50 * u + .03 * math.sin(s * 3 + 1), y - t_.y * off, z + t_.x * off)); uv.append((u * .5, s))
+            t_ = Vector((b[0] - a[0], b[1] - a[1])).normalized(); off = .017 + abs(noise.noise(Vector((u * 5, s * 4, 3)))) * .016 + .006 * (1 + math.sin(u * 21 + 2 * math.sin(s * 5)))
+            vs.append((sx + .31 + .50 * u + .03 * math.sin(s * 3 + 1), y - t_.y * off, z + t_.x * off)); uv.append((u * .5, s))
     for i in range(n):
         for j in range(q): a = i * (q + 1) + j; fs.append((a, a + q + 1, a + q + 2, a + 1))
     for i in range(0, n + 1):  # knotted fringe along the hanging edge
         x, y, z = vs[i * (q + 1)]; d = R.uniform(-.006, .006)
         tube([(x, y - .003, z + .008), (x, y - .006, z - .006), (x + d * .5, y - .005, z - .026), (x + d, y - .004 + d, z - .052)], .0034, 'throw', v=5, taper=lambda t: 1.15 if t < .3 else .8 + .5 * t)
+    for i in range(0, n + 1):  # and the same along the edge that lies on the cushion
+        x, y, z = vs[i * (q + 1) + q]; d = R.uniform(-.006, .006)
+        tube([(x, y + .003, z + .008), (x, y + .005, z - .006), (x + d * .5, y + .010, z - .026), (x + d, y + .018 + d, z - .052)], .0034, 'throw', v=5, taper=lambda t: 1.15 if t < .3 else .8 + .5 * t)
     o = add('throw', vs, fs, 'throw', smooth=180, uv=uv); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .007; o['smooth'] = 60
     # armchair on the right, turned to the screen
     ax, ay, az = 1.42, .55, .22; M = Matrix.Translation((ax, ay, 0)) @ Matrix.Rotation(az, 4, 'Z')
@@ -349,7 +352,7 @@ def projector():
     lead = [(0, .052, .010), (0, .068, .010), (.004, .090, .004), (.03, .118, .0034), (.02, .150, .0034), (-.05, .148, .0034), (-.11, .10, .0034), (-.18, .07, .0034)]
     tube([rp(*p) for p in lead], .0024, 'cable', N, 10)
     # mug, saucer of nothing, slide boxes, reading glasses
-    lathe([(0, .004), (.030, .004), (.037, .0), (.0395, .010), (.0395, .088), (.0375, .090), (.0355, .088), (.0355, .012), (0, .010)], 'mug', (PX - .245, PY - .17, .727), N, 40)
+    lathe([(0, .004), (.030, .004), (.037, .0), (.0395, .010), (.0395, .0870), (.0390, .0890), (.0376, .0900), (.0362, .0890), (.0355, .0870), (.0355, .012), (0, .010)], 'mug', (PX - .245, PY - .17, .727), N, 40)
     tube([(PX - .282, PY - .182, .745), (PX - .302, PY - .188, .750), (PX - .312, PY - .191, .770), (PX - .302, PY - .188, .795), (PX - .282, PY - .182, .800)], .0045, 'mug', N, 8)
     lathe([(0, 0), (.0352, 0)], 'dark', (PX - .245, PY - .17, .727 + .066), N, 32)
     for z, r, m_ in ((0, .3, 'case'), (.0452, .12, 'case')):  # slide boxes: a tray, a lid that comes a third of the way down, a gummed label on the end

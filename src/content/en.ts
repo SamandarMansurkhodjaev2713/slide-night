@@ -22,8 +22,15 @@ export const en = {
     back: 'Previous slide',
     box: 'Send me a box',
     told: 'The page is now in English',
+    enter: 'Step inside',
+    leave: 'Back to the room',
   },
   /** Names in the magazine, and what is written on each mount. */
+  inside: {
+    lake: 'It’s warm. Jump in!',
+    washing: 'Nobody behind the sheet.',
+    snow: 'The stove is still warm.',
+  },
   slots: [
     ['Start here', 'title'],
     ['The lake. Everybody’s in', 'lake'],

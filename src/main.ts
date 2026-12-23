@@ -57,6 +57,7 @@ async function projector(): Promise<void> {
     start,
     price: euros(amount.value, strings.lang),
     onSwap: (i) => path?.show(i),
+    onDepth: (inside) => root.classList.toggle('in', inside),
   });
   if (strings.page === 'order')
     evening.special('order', { key: 'white', card: 'white', text: '' }, true, false);

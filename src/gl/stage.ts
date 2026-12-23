@@ -21,6 +21,8 @@ import { Gate } from './gate';
 import { Hand } from './hand';
 import { Light } from './light';
 import { type Part, type Peaks, unpack } from './pack';
+import { Place } from './place';
+import { isPlace } from './places';
 import { Post, type Quality } from './post';
 import { Screen } from './screen';
 import { Prints } from './prints';
@@ -39,6 +41,14 @@ const half = (image: HTMLImageElement): HTMLCanvasElement => {
   c.width = c.height = image.width / 2;
   c.getContext('2d')?.drawImage(image, 0, 0, c.width, c.height);
   return c;
+};
+
+/** Near and far, metres: inside the projector, in the room, out in the open. */
+const RANGE = { gate: [0.004, 2], room: [0.03, 14], place: [0.1, 900] } as const;
+
+const ramp = (x: number, a: number, b: number): number => {
+  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
 };
 
 const ease = (now: number, goal: number, rate: number, dt: number): number =>
@@ -80,6 +90,13 @@ export class Stage {
   arrive = 1;
   /** The drum has been asked to show what is in it. */
   open = false;
+  /** Where the page wants us: 0 in the room, 1 all the way inside the slide. */
+  wish = 0;
+  private readonly depth = new Glide();
+  private place: Place | null = null;
+  private readonly places = new Map<string, Promise<Place | null>>();
+  private indoors = false;
+  private readonly lens = { pixel: 1, focal: 1, aperture: 0 };
   private shot: Shot = WIDE.title;
   private name: ShotName = 'title';
   private slide: Slide | null = null;
@@ -94,6 +111,7 @@ export class Stage {
 
   private constructor(
     private readonly renderer: WebGLRenderer,
+    private readonly root: string,
     private readonly quality: Quality,
     parts: Part[],
     peaks: Peaks,
@@ -197,6 +215,7 @@ export class Stage {
     ]);
     return new Stage(
       renderer,
+      root,
       quality,
       pack.parts,
       pack.light,
@@ -270,6 +289,7 @@ export class Stage {
     this.upright = this.slides.upright = upright;
     this.size = [w, h];
     this.light.rect().fromArray(upright ? RECT.tall : RECT.wide);
+    if (turned) this.forget([]);
     if (turned) this.screen.resize();
     this.tray.face((upright ? TALL : WIDE).menu);
     this.applySize();
@@ -292,13 +312,75 @@ export class Stage {
     this.shot = (this.upright ? TALL : WIDE)[name];
   }
 
+  /** The next slide has dropped: whatever we were standing in is gone with the light. */
+  enter(name: string, focal: number): void {
+    if (this.place) this.room.remove(this.place.scene);
+    this.place = null;
+    this.indoors = false;
+    this.depth.stop(0);
+    if (!isPlace(name)) return;
+    void this.fetch(name)?.then((place) => {
+      if (!place || this.name !== name) return;
+      const wide = this.upright ? 4 / 9 : 1;
+      place.settle([Math.min(1 - wide, Math.max(0, focal - wide / 2)), wide]);
+      this.place = place;
+      this.room.add(place.scene);
+      // Coming back from the slide after it, one is still where one was: inside.
+      if (this.wish > 0.9 && !this.still) this.depth.stop(1);
+    });
+  }
+
+  /** Carried in while the visitor looks at something else, a picture at a time. */
+  fetch(name: string): Promise<Place | null> | null {
+    if (!isPlace(name) || this.still) return null;
+    const known = this.places.get(name);
+    if (known) return known;
+    const { renderer, room, camera, post, light } = this;
+    const small = this.quality.ratio > 1.6;
+    const coming = Place.open(name, this.root, light, this.upright, small, renderer)
+      .then(async (place) => {
+        renderer.setRenderTarget(post.scene);
+        await renderer.compileAsync(place.scene, camera, room);
+        return place;
+      })
+      .catch(() => null);
+    this.places.set(name, coming);
+    return coming;
+  }
+
+  /** Only the places next to this slide stay in the card's memory. */
+  forget(near: readonly string[]): void {
+    for (const [name, place] of this.places) {
+      if (near.includes(name)) continue;
+      this.places.delete(name);
+      void place.then((p) => {
+        if (p === this.place) {
+          if (p) this.room.remove(p.scene);
+          this.place = null;
+          this.depth.stop(0);
+        }
+        p?.dispose();
+      });
+    }
+  }
+
+  /** How far into the slide we are, 0..1. */
+  get inside(): number {
+    return this.depth.value;
+  }
+
   /** The gate is a place of its own; the moment the magazine opens we are out of it. */
-  private get inside(): boolean {
+  private get gated(): boolean {
     return (this.shot.gate ?? false) && this.menu.value === 0;
   }
 
   get moving(): boolean {
-    return this.menu.value !== (this.open ? 1 : 0) || this.captions.length > 0;
+    return (
+      this.menu.value !== (this.open ? 1 : 0) ||
+      this.captions.length > 0 ||
+      this.depth.value > 0 ||
+      (this.wish > 0 && !!this.place)
+    );
   }
 
   /** Which slide of the fan is under the pointer, -1 for none. */
@@ -333,6 +415,9 @@ export class Stage {
     this.time += dt;
     const { light, screen, post, camera, view } = this;
     this.menu.step(this.open ? 1 : 0, this.still ? 1000 : this.open ? 10 : 14, dt);
+    // The magazine opens from the room, so whoever is inside a slide is brought back out of it first.
+    const wish = this.place && !this.open && !cycle.jammed ? this.wish : 0;
+    if (this.depth.value < wish || cycle.steady) this.depth.step(wish, wish ? 2.7 : 4.2, dt);
     const lamp = this.lamp;
     this.glow = this.still ? this.bulb : ease(this.glow, this.bulb, this.bulb ? 13 : 8, dt);
     // Filament colour follows its heat.
@@ -371,7 +456,7 @@ export class Stage {
 
     this.look.x = ease(this.look.x, this.still ? 0 : this.pointer.x, 2.2, dt);
     this.look.y = ease(this.look.y, this.still ? 0 : this.pointer.y, 2.2, dt);
-    this.place();
+    this.stand();
 
     this.hand.update(dt, light.rect().z / light.rect().w);
     light.set('uHandOn', 1);
@@ -394,16 +479,30 @@ export class Stage {
       this.beam.air.set('uPart', this.part);
     }
     const pixel = this.renderer.domElement.height / 2 / Math.tan((camera.fov * Math.PI) / 360);
-    const inside = this.inside;
+    const inside = this.gated;
     this.beam.tune('uPixel', pixel * this.part);
     this.beam.tune('uFocal', view.focal);
     this.beam.tune('uAperture', view.aperture);
     this.beam.tune('uCalm', this.still ? 0 : 1);
     if (inside) this.gate.set(cycle.drop, cycle.settle * Math.sin(this.time * 90), cycle.over);
     this.beam.lens.visible = camera.position.z < 0.9;
+    const { place } = this;
+    const deep = this.depth.value;
+    if (place) {
+      place.scene.visible = deep > 0.002;
+      this.indoors = deep > 0.3 && place.covers(camera);
+      this.lens.pixel = pixel * this.part;
+      this.lens.focal = view.focal;
+      this.lens.aperture = view.aperture;
+      place.update(dt, ramp(deep, 0.03, 0.4), this.indoors, warm, this.lens);
+    }
+    const indoors = this.indoors && !!place;
     this.renderer.setRenderTarget(post.scene);
-    this.renderer.render(inside ? this.gate.scene : this.room, camera);
-    if (inside) {
+    this.renderer.render(
+      inside ? this.gate.scene : indoors && place ? place.scene : this.room,
+      camera,
+    );
+    if (inside || indoors) {
       this.renderer.setRenderTarget(post.air);
       this.renderer.clear();
     } else {
@@ -420,19 +519,42 @@ export class Stage {
     post.render(this.renderer, camera);
   }
 
-  private place(): void {
-    const { shot, view } = this;
+  private stand(): void {
+    const { shot, view, light } = this;
     const table = this.upright ? TALL : WIDE;
-    const inside = this.inside;
+    const inside = this.gated;
     const m = this.menu.value;
     view.set(shot.gate && !inside ? table.exit : shot, this.still ? 0 : this.progress);
     if (this.arrive < 1) view.towards(table.intro, 1 - smooth(this.arrive), 0.03);
     if (m > 0) view.towards(table.menu, smooth(m), 0.16);
+    const [w, h] = this.size;
+    const aspect = w / h;
+    let reference = this.upright ? 0.462 : 1.6;
+    let reach = inside ? 0.004 : 0.05 - 0.035 * m;
+    const { place } = this;
+    const deep = this.depth.value;
+    if (place && deep > 0) {
+      const k = smooth(deep / 0.42);
+      const on = Math.max(0, (deep - 0.36) / 0.64);
+      const to = place.walk(on * on * (3 - 2 * on));
+      const r = light.rect();
+      // In front of the wall the eye rests on the cloth; behind it, on whatever stands there.
+      if (!this.indoors) to.focal = Math.abs(to.eye.z + 2.55);
+      to.aperture *= ramp(deep, 0.44, 0.6);
+      const tan = place.tan * Math.min(1, r.z / r.w / aspect) * 0.965;
+      view.step(to, tan, k);
+      reference += (aspect - reference) * k;
+      reach += (0.17 - reach) * ramp(deep, 0.4, 0.8);
+    }
     const sway = this.still ? 0 : Math.sin(this.time * 0.37) * (inside ? 0.0002 : 0.004);
     // Close to the drum the same nod of the head must not become a lurch.
-    const reach = inside ? 0.004 : 0.05 - 0.035 * m;
     view.lean(this.look.x * reach + sway, this.look.y * reach * 0.6 + sway * 0.7);
-    view.apply(this.camera, this.size[0] / this.size[1], this.upright ? 0.462 : 1.6, inside);
+    view.apply(
+      this.camera,
+      aspect,
+      reference,
+      inside ? RANGE.gate : this.indoors ? RANGE.place : RANGE.room,
+    );
   }
 
   get memory(): { targets: number; textures: number; geometries: number } {
@@ -440,6 +562,7 @@ export class Stage {
   }
 
   dispose(): void {
+    this.forget([]);
     this.slides.dispose();
     this.hand.dispose();
     this.tray.dispose();

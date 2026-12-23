@@ -339,6 +339,56 @@ html:not(.js) .own :is(.mount, input) {
   bottom: 12vh;
   width: min(31vw, 27rem);
 }
+/* A slide that can be walked into is two screens long: the room, then the place. */
+.js:not(.flat) .slot[data-deep] {
+  position: relative;
+  height: 230vh;
+}
+.enter,
+.there,
+.snap {
+  display: none;
+}
+.live .enter {
+  display: flex;
+}
+.live .slot > .say {
+  transition: opacity 0.2s;
+}
+.live.in .slot.on > .say {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s;
+}
+.live .there {
+  position: fixed;
+  z-index: 2;
+  left: max(var(--edge), 5vw);
+  bottom: 9vh;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+  visibility: hidden;
+  opacity: 0;
+}
+.live.in .slot.on > .there {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.24s 1.3s;
+}
+.there p {
+  margin: 0;
+  font:
+    400 clamp(1.5rem, 1rem + 1.6vw, 2.6rem) / 1.1 Chango,
+    'Seymour One',
+    sans-serif;
+  text-shadow:
+    0 0 2px #000c,
+    0 2px 22px #000c;
+}
 /* The dark behind the words is the corner of the room, made a little deeper. */
 .js:not(.flat) .say::before {
   content: '';
@@ -846,6 +896,26 @@ html:not(.live) .magazine::backdrop {
     inset: -70px -60px -60px;
     background: linear-gradient(#08050400, #080504d0 34%, #080504f0);
   }
+  .js:not(.flat) .slot[data-deep] {
+    height: 200svh;
+  }
+  .live .snap {
+    position: absolute;
+    top: 100svh;
+    left: 0;
+    display: block;
+    width: 1px;
+    height: 100svh;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  .live .there {
+    left: var(--edge);
+    right: var(--edge);
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    display: grid;
+    justify-items: start;
+  }
   .live .remote {
     display: none;
   }
@@ -876,6 +946,12 @@ html:not(.live) .magazine::backdrop {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .js:not(.flat) .slot[data-deep] {
+    height: 86vh;
+  }
+  .live :is(.enter, .there, .snap) {
+    display: none;
+  }
   *,
   *::before {
     transition: none !important;

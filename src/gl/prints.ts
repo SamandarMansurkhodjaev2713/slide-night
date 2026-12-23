@@ -63,6 +63,8 @@ export class Prints {
     this.plate();
     this.badge();
     this.tape();
+    this.gummed('JUL 76', 0.5751, 0.762, 1.3879, 0.3);
+    this.gummed('1971 ?', 0.5691, 0.8072, 1.3892, 0.12);
     const spots = [
       [1.62, -1.42, 0.36, 0.49],
       [1.72, -1.92, 0.26, 0.26],
@@ -188,11 +190,26 @@ export class Prints {
       g.font = '600 44px Overpass, sans-serif';
       g.translate(34, 72);
       g.rotate(-0.03);
-      g.fillText('JUL 76, 1 to 80', 0, 0);
+      g.fillText('JUL 76   1-80', 0, 0);
     });
     const m = this.add(new PlaneGeometry(0.058, 0.0165), ink, 0);
     m.rotation.set(-Math.PI / 2, 0, 0.07);
     m.position.set(0.405, 0.92835, 1.336);
+  }
+
+  /** On the ends of the slide boxes. The upper one explains where the eleventh slide came from. */
+  private gummed(text: string, x: number, y: number, z: number, turn: number): void {
+    const ink = sheet(256, 60, (g) => {
+      g.fillStyle = 'rgba(34,40,82,.88)';
+      g.font = '600 40px Overpass, sans-serif';
+      g.textAlign = 'center';
+      g.translate(128, 44);
+      g.rotate(-0.02);
+      g.fillText(text, 0, 0);
+    });
+    const m = this.add(new PlaneGeometry(0.048, 0.0112), ink, 0);
+    m.position.set(x, y, z);
+    m.rotation.y = turn;
   }
 
   dispose(): void {

@@ -208,7 +208,11 @@ export function drawCard(card: Card, text: string, upright: boolean): HTMLCanvas
     bare.addColorStop(1, '#97794a');
     g.fillStyle = bare;
     g.fillRect(0, 0, w, h);
-    if (text) {
+    if (!text) {
+      // With the room lamp on the cloth has light enough of its own.
+      g.fillStyle = 'rgba(52, 34, 14, .38)';
+      g.fillRect(0, 0, w, h);
+    } else {
       g.font = `${upright ? 74 : 84}px ${FACE}`;
       g.fillStyle = '#3a1c10';
       g.textAlign = 'center';

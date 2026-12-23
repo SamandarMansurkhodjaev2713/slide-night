@@ -2,7 +2,7 @@
 
 **Feeling.** An evening at somebody's relatives, twenty minutes in. The room is dark, the fan is running, and everybody has just gone to the kitchen.
 
-**Law.** One lamp. Everything visible is lit by whatever slide is in the gate. Change the slide and the room changes colour: walls, rug, cat.
+**Law.** One lamp. Everything visible is lit by whatever slide is in the gate. Change the slide and the room changes colour: walls, rug, the edge of a cup.
 
 **Idea.** Whoever held the camera was always a second late. No slide shows a person, only what they left: shoes on a jetty, a shadow behind a sheet, a splash. The room is the same: slippers, warm coffee, half a bowl of popcorn, a cushion with a cat-sized dent. The visitor puts the family together, then puts in a slide of their own.
 
@@ -24,6 +24,12 @@
 | 10  | Question mark | At the screen, looking back      | The empty sofa asks the questions                        |
 | 11  | Snow          | Behind the projector again       | A slide from the wrong box                               |
 | 12  | White         | Standing up                      | Lights on, slides into the carton                        |
+
+## Opening, magazine, language
+
+- **Opening, 2.4 s.** A hand's width from the housing, in the dark. The switch clicks, the lamp shows orange through the slats, a smear of colour lands on the wall, somebody's fingers find the focus while we sit down. The last frame of the opening is the first frame of the page. The words are readable from the start, and any key, touch or wheel ends it. On the second visit of the evening it takes half a second.
+- **Magazine.** The twelve slides leave the drum in slot order and stand over the open gate like a hand of cards, lit from behind. Pointing at a name lifts its slide; pointing at a slide marks its name.
+- **Language.** The slide comes out, turns over and goes back in. While it is out the room is dark, and that is when the words change.
 
 ## Phone
 

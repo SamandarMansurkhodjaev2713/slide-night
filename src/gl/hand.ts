@@ -92,6 +92,13 @@ export class Hand {
     if (this.cat < 0) this.cat = 0;
   }
 
+  /** The slide has changed, and nobody saw where it went. */
+  leave(): void {
+    if (this.cat < 0) return;
+    this.cat = -1;
+    this.dirty = true;
+  }
+
   /** True while there is something to redraw. */
   update(dt: number, aspect: number): boolean {
     this.time += dt;

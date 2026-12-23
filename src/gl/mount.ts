@@ -98,13 +98,13 @@ const FRAGMENT = /* glsl */ `
 ${LIGHT}
 uniform sampler2D uPrint; uniform vec3 uSlot; uniform float uPicked;
 in vec3 vP; in vec3 vN; in vec3 vQ;
-#ifdef USE_INSTANCING
+#ifdef TINTED
 in vec3 vTint;
 #endif
 out vec4 frag;
 void main() {
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP); if (!gl_FrontFacing) N = -N;
-#ifdef USE_INSTANCING
+#ifdef TINTED
   vec3 a = vTint;
 #else
   vec3 a = texture(uPrint, vQ.xy / ${MOUNT.side.toFixed(4)} + .5).rgb;
@@ -129,6 +129,8 @@ export function mountMaterial(
 ) {
   return new ShaderMaterial({
     glslVersion: GLSL3,
+    // Three tells only the vertex half of a shader that it is drawn many times over.
+    defines: print ? {} : { TINTED: '' },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     uniforms: {

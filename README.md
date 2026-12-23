@@ -1,0 +1,53 @@
+# Slide Night
+
+![A dark living room, a slide projector on a pile of books, a title card on the screen](docs/media/cover.jpg)
+
+A site for a service that does not exist: you post your old slides, they come home with the files. The page is one evening in front of a projector. Scrolling presses its button: the mount rises, the drum turns a tooth, the next slide falls into the light, the lens hunts for focus, and the whole room takes on the colours of the new picture.
+
+Whoever took these pictures was always a second late. There is nobody in any of them, only what they left.
+
+The company, prices and terms are invented, and the order form sends nothing anywhere.
+
+## Run
+
+```sh
+npm ci
+npx playwright install chromium webkit
+npm run dev       # http://localhost:5173
+npm run check     # types, lint, formatting, build, browser tests
+```
+
+Node 22 or newer. The Blender scene needs Git LFS.
+
+## What to try
+
+- Put a photo of your own in the gate (slide 8). It lights the room, and it never leaves the browser.
+- Put your hand in the beam: move the pointer over the picture.
+- Open the magazine and run along the fan.
+- Change the language and watch the slide.
+- Stay with slide 7 for a while.
+- Turn the sound on: fan, cam, cardboard on steel, all synthesised.
+
+## Structure
+
+| Folder                     | Contents                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/pages`, `src/content` | Templates and texts of all pages, built to plain HTML in English and Russian                                                                |
+| `src/gl`                   | The room, the drum, the beam, the gate, the camera, depth of field and grain                                                                |
+| `src/motion`               | The mechanism: cam, shutter, ratchet, fall, focus                                                                                           |
+| `src/ui`, `src/state`      | The words, the magazine, the language, the form, the price                                                                                  |
+| `src/audio`                | The projector, synthesised                                                                                                                  |
+| `art`                      | Blender script and scene, light baking, slides, still photographs                                                                           |
+| `docs`                     | [Direction](docs/DIRECTION.md), [motion](docs/MOTION.md), [critique](docs/CRITIQUE.md), [performance and video memory](docs/PERFORMANCE.md) |
+
+Without WebGL or without JavaScript the same page is an article with photographs of the same twelve moments. With reduced motion the slides cross in the dark and nothing else moves.
+
+## Frames
+
+![Twelve slides on a computer](docs/media/desktop.jpg)
+![The same evening on a phone](docs/media/phone.jpg)
+![The projector from close by](docs/media/projector.jpg)
+
+## Measurements
+
+@@MEASURED@@

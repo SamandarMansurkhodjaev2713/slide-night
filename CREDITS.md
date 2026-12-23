@@ -1,6 +1,6 @@
 # Credits
 
-Everything on the screen was made for this project: the room, the furniture, the projector, the cat, the textures, the baked light and all seven slides. The scripts that make them are in `art/`.
+Everything on the screen was made for this project: the room, the furniture, the projector, the textures, the baked light and all seven slides. The scripts that make them are in `art/`.
 
 | What                                                     | Whose                      | Licence                                               |
 | -------------------------------------------------------- | -------------------------- | ----------------------------------------------------- |

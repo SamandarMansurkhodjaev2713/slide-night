@@ -1,5 +1,5 @@
 import type { Content } from '../content/en';
-import { DECK, type StationId } from '../state/deck';
+import { DECK, DEEP, type StationId } from '../state/deck';
 import { count, days, euros, RANGE, slidesWord } from '../state/price';
 
 export type Page = 'home' | 'order' | 'lost';
@@ -66,13 +66,23 @@ const upload = (t: Content): string => `<div class="own">
 const total = (t: Content, n: number): string =>
   `${count(n, t.lang)}\u00a0${slidesWord(n, t.lang)}, ${t.price.back.replace('{d}', String(days(n)))}`;
 
+const enter = (t: Content, id: StationId): string =>
+  DEEP.includes(id)
+    ? `<p class="act enter"><button type="button" class="key" data-enter>${t.nav.enter}</button></p>`
+    : '';
+/** Said from inside the slide. Five words are enough there. */
+const there = (t: Content, id: StationId): string =>
+  DEEP.includes(id)
+    ? `<div class="there"><p>${t.inside[id as keyof Content['inside']]}</p><button type="button" class="key" data-leave>${t.nav.leave}</button></div><i class="snap"></i>`
+    : '';
+
 function body(t: Content, id: StationId): string {
   const n = RANGE.start;
   switch (id) {
     case 'title':
       return `<h1>${t.title.h}</h1><p class="lead">${t.title.p}</p><p class="act">${mount('order.html', t.nav.box)}<a class="link" href="#yours">${t.title.own}</a></p>`;
     case 'washing':
-      return `<h2>${t.washing.h}</h2><p>${t.washing.p}</p><div class="wipe"><input type="range" id="wipe" min="0" max="100" value="50" aria-label="${t.washing.range}" aria-valuetext="50${t.washing.value}"><p aria-hidden="true"><span>${t.washing.after}</span><span>${t.washing.before}</span></p></div>`;
+      return `<h2>${t.washing.h}</h2><p>${t.washing.p}</p><div class="wipe"><input type="range" id="wipe" min="0" max="100" value="50" aria-label="${t.washing.range}" aria-valuetext="50${t.washing.value}"><p aria-hidden="true"><span>${t.washing.after}</span><span>${t.washing.before}</span></p></div>${enter(t, id)}`;
     case 'picnic':
       return `<h2>${t.picnic.h}</h2><ol class="way">${t.picnic.steps.map(([a, b]) => `<li><b>${a}</b> ${b}</li>`).join('')}</ol>`;
     case 'yours':
@@ -84,12 +94,12 @@ function body(t: Content, id: StationId): string {
     case 'lights':
       return `<h2>${t.lights.h}</h2><p>${t.lights.p}</p><p class="sum"><b data-price>${euros(n, t.lang)}</b> <span data-total>${total(t, n)}</span></p><p class="act">${mount('order.html', t.nav.box)}</p><p class="small foot">${t.foot}</p>`;
     default:
-      return `<h2>${t[id].h}</h2><p>${t[id].p}</p>`;
+      return `<h2>${t[id].h}</h2><p>${t[id].p}</p>${enter(t, id)}`;
   }
 }
 
 const home = (c: Context): string => `<main id="evening">
-${DECK.map((s, i) => `<section class="slot" id="${s.id}" data-i="${i}">${still(c, s.id, c.t[s.id].alt)}<div class="say say-${s.id}">${body(c.t, s.id)}</div></section>`).join('\n')}
+${DECK.map((s, i) => `<section class="slot" id="${s.id}" data-i="${i}"${DEEP.includes(s.id) ? ' data-deep' : ''}>${still(c, s.id, c.t[s.id].alt)}<div class="say say-${s.id}">${body(c.t, s.id)}</div>${there(c.t, s.id)}</section>`).join('\n')}
 </main>
 <div class="remote" role="group" aria-label="${c.t.nav.remote}"><button type="button" data-step="-1" aria-label="${c.t.nav.back}"><i></i></button><button type="button" data-step="1" aria-label="${c.t.nav.next}"><i></i></button></div>`;
 

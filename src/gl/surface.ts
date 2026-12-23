@@ -138,7 +138,7 @@ void main() {
   float flat_ = smoothstep(.75, .98, G.y), lint = noise(vO.xz * 70.) * .45 + noise(vO.xz * 11. + 3.) * .75;
   float dust = flat_ * smoothstep(.45, 1.05, lint);
   float touch = smoothstep(.52, .74, noise(vO.xz * 24. + vO.y * 31.) * .7 + noise(vO.xz * 7. + 9.) * .5);
-  albedo = mix(albedo, vec3(.30, .27, .23), dust * .30 + flat_ * .035); rough = clamp(rough + dust * .34 + touch * .10 - .03, .05, 1.);
+  albedo = mix(albedo, vec3(.30, .27, .23), dust * .17 + flat_ * .035); rough = clamp(rough + dust * .34 + touch * .10 - .03, .05, 1.);
 #endif
   float far = length(cameraPosition - vP);
   if (h != 0.) N = normalize(mix(relief(G, h), G, smoothstep(1.5, 7., far)));

@@ -6,9 +6,10 @@ export const TIME = {
   over: 0.3,
   fall: 0.112,
   fade: 0.2,
+  jam: 0.52,
 } as const;
 
-type Phase = 'rest' | 'up' | 'dark' | 'down';
+type Phase = 'rest' | 'up' | 'dark' | 'down' | 'jam';
 
 /**
  * One press of the remote. A cam lifts the slide, the drum turns a tooth, gravity drops the next one,
@@ -42,7 +43,7 @@ export class Cycle {
   constructor(
     /** Called in the dark. Resolves once the slide can be shown. */
     private readonly swap: (index: number) => Promise<void>,
-    private readonly sound: (what: 'lift' | 'land') => void,
+    private readonly sound: (what: 'lift' | 'land' | 'jam') => void,
     private readonly still: boolean,
   ) {}
 
@@ -65,10 +66,23 @@ export class Cycle {
     return this.phase === 'rest';
   }
 
+  /** The cam has hold of the slide and cannot move it. */
+  get jammed(): boolean {
+    return this.phase === 'jam';
+  }
+
+  /** It tries to go on, twice, and the slide stays where it is. */
+  jam(): void {
+    if (this.phase !== 'rest' || this.still) return;
+    this.phase = 'jam';
+    this.t = 0;
+    this.sound('jam');
+  }
+
   request(index: number): void {
     if (index === this.goal) return;
     this.goal = index;
-    if (this.phase === 'rest') this.lift();
+    if (this.phase === 'rest' || this.phase === 'jam') this.lift();
   }
 
   /** Put the first slide in without the mechanism. */
@@ -83,7 +97,7 @@ export class Cycle {
 
   /** Same slot, new slide: the visitor has just put something else into it. */
   reload(): void {
-    if (this.phase === 'rest') this.lift();
+    if (this.phase === 'rest' || this.phase === 'jam') this.lift();
     else this.again = true;
   }
 
@@ -110,7 +124,23 @@ export class Cycle {
   update(dt: number): void {
     this.t += dt;
     if (this.still) return this.fade();
-    if (this.phase === 'up') {
+    if (this.phase === 'jam') {
+      // Up a few millimetres on the cam, stuck, back down with a knock; the second go is shorter and angrier.
+      const second = this.t > 0.3;
+      const k = second ? (this.t - 0.3) / (TIME.jam - 0.3) : this.t / 0.3;
+      const pull =
+        k < 0.62
+          ? Math.sin((k / 0.62) * (Math.PI / 2)) ** 2
+          : Math.max(0, 1 - ((k - 0.62) / 0.3) ** 2);
+      this.drop = 1 - (second ? 0.045 : 0.07) * pull;
+      if (k > 0.9) this.settle = Math.max(this.settle, second ? 0.7 : 0.5);
+      if (this.t >= TIME.jam) {
+        this.drop = 1;
+        this.phase = 'rest';
+        this.t = 3;
+        this.popped = true;
+      }
+    } else if (this.phase === 'up') {
       const k = Math.min(1, this.t / TIME.up);
       this.drop = 1 - Math.sin((k * Math.PI) / 2) ** 2;
       this.shutter = Math.max(0, 1 - this.t / 0.05);
@@ -155,9 +185,9 @@ export class Cycle {
 
   /** Autofocus motor on a weak spring: it runs past, comes back, runs past a little less. */
   private lens(dt: number): void {
-    if (this.phase !== 'rest') return;
+    if (this.phase !== 'rest' && this.phase !== 'jam') return;
     // Two seconds in the heat and the film bows; the picture swims and the lens goes after it.
-    this.sharp = !this.popped && this.t > 2.3 && this.t < 2.52 ? 0.24 : 0;
+    this.sharp = !this.popped && this.phase === 'rest' && this.t > 2.3 && this.t < 2.52 ? 0.24 : 0;
     if (this.t > 2.6) this.popped = true;
     const n = Math.max(1, Math.ceil(dt / 0.008));
     for (let i = 0; i < n; i++) {

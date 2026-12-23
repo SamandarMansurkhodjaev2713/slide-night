@@ -21,6 +21,8 @@ export interface Options {
   long: boolean;
   /** Called in the dark, when the slide and the camera change. */
   onSwap: (index: number) => void;
+  /** The picture has stopped being a picture, or has become one again. */
+  onDepth: (inside: boolean) => void;
 }
 
 const BIG: Quality = { ratio: 1.5, samples: 2, taps: 28, steps: 22, motes: 1100, shells: 24 };
@@ -61,6 +63,7 @@ export class Evening {
   private walked = false;
   private burning = false;
   private dead = false;
+  private deep = false;
 
   private constructor(
     private readonly stage: Stage,
@@ -149,12 +152,15 @@ export class Evening {
     this.inTheDark = null;
     this.o.onSwap(i);
     this.stage.bulb = this.bulb(i);
+    this.stage.hand.leave();
     await this.load(i);
   }
 
   private async load(i: number): Promise<void> {
     const source = this.override?.source ?? this.source(i);
-    this.stage.cut(this.override?.shot ?? (DECK[i] ?? DECK[0]).id);
+    const here: Station = DECK[i] ?? DECK[0];
+    this.stage.cut(this.override?.shot ?? (here.id as ShotName));
+    this.stage.enter(this.override ? '' : here.id, here.focal ?? 0.5);
     const slide = await this.stage.slides.get(source);
     if (i !== this.cycle.index) return;
     this.stage.show(slide);
@@ -170,8 +176,14 @@ export class Evening {
     }
     // The next one waits its turn in memory, but only once this one is up.
     setTimeout(
-      () => near.forEach((s) => void this.stage.slides.get(s).catch(() => undefined)),
-      700,
+      () => {
+        near.forEach((s) => void this.stage.slides.get(s).catch(() => undefined));
+        if (i !== this.cycle.index || this.override) return;
+        const doors = [i, i + 1, i - 1].flatMap((k) => DECK[k]?.id ?? []);
+        this.stage.forget(doors);
+        for (const id of doors) void this.stage.fetch(id);
+      },
+      this.opening < this.length ? 3000 : 700,
     );
   }
 
@@ -217,6 +229,23 @@ export class Evening {
 
   get index(): number {
     return this.cycle.target;
+  }
+
+  /**
+   * How far into the slide the page has been scrolled, 0..1. The first push jams the mechanism; after that
+   * the picture is a place.
+   */
+  set wish(k: number) {
+    const was = this.stage.wish;
+    if (k === was) return;
+    this.stage.wish = k;
+    if (k > 0 && was === 0 && this.stage.inside === 0) this.cycle.jam();
+    this.wake(600);
+  }
+
+  /** 0 in the room, 1 all the way in. */
+  get inside(): number {
+    return this.stage.inside;
   }
 
   set progress(p: number) {
@@ -355,6 +384,15 @@ export class Evening {
     this.cycle.update(dt);
     if (waiting) this.unlock(dt);
     this.stage.frame(dt, this.cycle);
+    const inside = this.stage.inside;
+    this.o.machine.place(
+      inside > 0 ? (DECK[this.cycle.index]?.id ?? '') : '',
+      inside * this.cycle.shutter,
+    );
+    if (inside > 0.05 !== this.deep) {
+      this.deep = !this.deep;
+      this.o.onDepth(this.deep);
+    }
   };
 
   /** Click, the filament warms, a patch of colour on the wall, somebody's fingers on the lens. */
