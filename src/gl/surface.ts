@@ -23,9 +23,16 @@ const RECIPES: Record<string, Recipe> = {
   plaster: { tint: '#d8cfbd', rough: 0.95, relief: 'grain', depth: 0.0012 },
   trim: { tint: '#cfc3a8', rough: 0.34, spec: 0.045 },
   rug: { tint: '#8c4a24', rough: 1 },
-  sofa: { tint: '#8f4a22', rough: 0.95, relief: 'cloth', scale: 7, depth: 0.0011 },
-  chair: { tint: '#3f5a4c', rough: 0.95, relief: 'cloth', scale: 7, depth: 0.0011 },
-  throw: { tint: '#c9b48a', other: '#c9b48a', rough: 1, relief: 'cloth', scale: 3, depth: 0.003 },
+  sofa: { tint: '#9a4f24', rough: 0.95, relief: 'cloth', scale: 9, depth: 0.0008 },
+  chair: { tint: '#43604f', rough: 0.95, relief: 'cloth', scale: 9, depth: 0.0008 },
+  throw: {
+    tint: '#d8c59c',
+    other: '#d8c59c',
+    rough: 1,
+    relief: 'cloth',
+    scale: 6.5,
+    depth: 0.0016,
+  },
   wood: { tint: '#ffffff', rough: 0.33, spec: 0.045, map: 'wood', scale: 1.6 },
   tabletop: { tint: '#d9bfa6', rough: 0.24, spec: 0.05, map: 'wood', scale: 1.8 },
   books: {
@@ -64,6 +71,9 @@ const RECIPES: Record<string, Recipe> = {
 
 /** Things true of one material only. */
 const EXTRA: Record<string, string[]> = {
+  sofa: ['NAP'],
+  chair: ['NAP'],
+  throw: ['BANDS'],
   dark: ['VENT'],
   shell: ['PITS', 'USED'],
   alloy: ['USED'],
@@ -123,6 +133,18 @@ void main() {
 #endif
 #ifdef CLOTH
   vec3 w = texture(uCloth, vT * uScale).rgb; h = w.r * uDepth; albedo *= (.45 + .75 * w.r) * (.75 + .5 * w.g);
+#endif
+#ifdef NAP
+  // Ribbed velvet, brushed one way by everybody who ever got up from it.
+  float brushed = noise(vO.xz * 5. + vO.y * 4.) * .6 + noise(vO.zy * 13. + vO.x * 9.) * .4;
+  float rib = sin(vT.x * 1500.), fine = smoothstep(2.6, .7, length(cameraPosition - vP));
+  albedo *= .70 + .62 * brushed; h += rib * .00045 * fine; albedo *= 1. + .16 * rib * fine;
+#endif
+#ifdef BANDS
+  // Woven in at both ends: three stripes of brown wool.
+  float e0 = min(vT.y, 1.3 - vT.y), thread = (w.b - .5) * .006; e0 += thread;
+  float band = smoothstep(.090, .092, e0) * smoothstep(.112, .110, e0) + smoothstep(.126, .128, e0) * smoothstep(.186, .184, e0) + smoothstep(.200, .202, e0) * smoothstep(.222, .220, e0);
+  albedo = mix(albedo, albedo * vec3(.42, .20, .12), band); albedo *= .86 + .28 * noise(vT * vec2(9., 60.));
 #endif
 #ifdef CRINKLE
   h = (noise3(vO * 1500.) + .6 * noise3(vO * 3300.)) * uDepth; rough += .16 * noise3(vO * 60.) - .06;

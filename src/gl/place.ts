@@ -57,6 +57,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 ${LIGHT}
 ${BEAM}
+uniform highp mat4 projectionMatrix;
 uniform sampler2D uMap; uniform float uInside, uDeep, uStep, uSway, uGlow; uniform vec3 uWarm;
 in vec2 vF, vT; in vec3 vQ, vP; in float vFold;
 out vec4 frag;

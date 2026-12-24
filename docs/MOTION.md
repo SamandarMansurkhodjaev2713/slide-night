@@ -16,7 +16,10 @@ One law: **a cam, gravity and a spring.** Nothing on this site eases for the sak
 | Opening       | One critically damped camera move; focus swings with a dying cosine      | 2.4 s, then 0.48 s on every later visit          |
 | Fan           | Critically damped, can be turned round halfway; slides leave 40 ms apart | about 700 ms open, 450 ms shut                   |
 | Slide over    | Half a turn about its own axis, out of the gate                          | 300 ms, 0.8 s with the drop and the focus        |
+| Stepping in   | The cam jams 0.52 s and lets go; then one critically damped walk         | about 3 s in, 1.7 s back                         |
 | Buttons       | The mount hangs 7 px into the slot, then falls through it                | 112 ms, the same fall                            |
+
+**Stepping into a slide.** The picture is not zoomed. From where the photographer stood, every layer of the place projects onto the screen exactly as the flat slide does, so nothing jumps when the slide is swapped for the place. The first 40 % of the way the layers slide back along their own sight lines to their real distances, the rest is walking, and only then does anything move against anything else. Scrolling back is the same road the other way.
 
 The picture moves **down** when the mount goes **up**, because the lens turns it over.
 

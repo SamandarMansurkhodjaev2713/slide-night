@@ -45,6 +45,8 @@ export class Evening {
   private readonly cycle: Cycle;
   private photo: HTMLCanvasElement | null = null;
   private photos = 0;
+  /** Taken just now, in the dark. */
+  private tonight: HTMLCanvasElement | null = null;
   private price: string;
   private override: { shot: ShotName; source: Source } | null = null;
   private lit: boolean | null = null;
@@ -62,6 +64,10 @@ export class Evening {
   private fanned = false;
   private walked = false;
   private burning = false;
+  /** The last slide is up and nobody has found the switch yet. */
+  private dusk = false;
+  private finder = 0;
+  private shown = -1;
   private dead = false;
   private deep = false;
 
@@ -104,6 +110,8 @@ export class Evening {
     const s: Station = DECK[i] ?? DECK[0];
     if (i === YOURS && this.photo)
       return { key: `photo-${this.photos}`, picture: this.sheet(this.photo) };
+    if (i === LIGHTS && this.tonight)
+      return { key: `tonight-${this.photos}`, picture: this.tonight };
     if ('film' in s.slide) {
       const url = `${this.o.strings.root}slides/${s.slide.film}.webp`;
       return {
@@ -151,12 +159,30 @@ export class Evening {
     this.inTheDark?.();
     this.inTheDark = null;
     this.o.onSwap(i);
+    if (i !== this.shown) this.sit(i);
+    this.shown = i;
     this.stage.bulb = this.bulb(i);
     this.stage.hand.leave();
     await this.load(i);
   }
 
+  /** Tonight's picture is looked at in the dark first. Then somebody gets up and finds the switch. */
+  private sit(i: number): void {
+    clearTimeout(this.finder);
+    this.dusk = i === LIGHTS && !this.o.still && !this.override;
+    if (!this.dusk) return;
+    this.finder = window.setTimeout(() => {
+      this.dusk = false;
+      if (this.lit !== null) return;
+      this.stage.bulb = this.bulb(LIGHTS);
+      this.o.machine.play('switch');
+      this.wake(1200);
+      dispatchEvent(new Event('lamp'));
+    }, 2700);
+  }
+
   private async load(i: number): Promise<void> {
+    if (i === LIGHTS && !this.override && !this.tonight) this.tonight = this.snap();
     const source = this.override?.source ?? this.source(i);
     const here: Station = DECK[i] ?? DECK[0];
     this.stage.cut(this.override?.shot ?? (here.id as ShotName));
@@ -187,8 +213,29 @@ export class Evening {
     );
   }
 
+  /** Tonight's picture, with the time in its corner. */
+  private snap(): HTMLCanvasElement | null {
+    const picture = this.stage.photograph(this.cycle);
+    const g = picture?.getContext('2d');
+    if (picture && g) {
+      const now = new Date();
+      const two = (n: number): string => String(n).padStart(2, '0');
+      g.font = '700 40px Overpass, sans-serif';
+      g.textAlign = 'right';
+      g.shadowColor = '#ff5a14';
+      g.shadowBlur = 14;
+      g.fillStyle = '#ffb060';
+      g.fillText(
+        `${two(now.getHours())}:${two(now.getMinutes())}`,
+        picture.width - 46,
+        picture.height - 44,
+      );
+    }
+    return picture;
+  }
+
   private bulb(i: number): number {
-    return (this.lit ?? i === LIGHTS) ? 1 : 0;
+    return (this.lit ?? (i === LIGHTS && !this.dusk)) ? 1 : 0;
   }
 
   /** Put the first slide in and switch the lamp on. */
@@ -223,6 +270,7 @@ export class Evening {
   }
 
   go(i: number): void {
+    if (i !== this.shown) this.dusk = i === LIGHTS && !this.o.still;
     this.cycle.request(i);
     this.wake(3500);
   }
@@ -254,6 +302,7 @@ export class Evening {
   }
 
   lights(on: boolean | null): void {
+    if (on === null && this.lit === null) return;
     this.lit = on;
     this.o.machine.play('switch');
     this.stage.bulb = this.bulb(this.cycle.index);
@@ -278,6 +327,7 @@ export class Evening {
   setPhoto(photo: HTMLCanvasElement | null): void {
     this.photo = photo;
     this.photos++;
+    this.tonight = null;
     if (this.cycle.index === YOURS) this.cycle.reload();
     this.wake(3500);
   }
@@ -319,6 +369,15 @@ export class Evening {
         [small.width, small.height] = [192, 128];
         small.getContext('2d')?.drawImage(big, 0, 0, 192, 128);
         t = new CanvasTexture(small);
+      } else if ('picture' in source) {
+        const small = document.createElement('canvas');
+        [small.width, small.height] = [192, 128];
+        const { width: w, height: h } = source.picture;
+        const k = Math.max(192 / w, 128 / h);
+        small
+          .getContext('2d')
+          ?.drawImage(source.picture, 96 - (w * k) / 2, 64 - (h * k) / 2, w * k, h * k);
+        t = new CanvasTexture(small);
       } else continue;
       t.colorSpace = SRGBColorSpace;
       this.stage.thumb(i, t);
@@ -347,6 +406,7 @@ export class Evening {
 
   resize(): void {
     const turned = this.stage.resize(innerWidth, innerHeight);
+    if (turned) this.tonight = null;
     if (turned && this.last) void this.load(this.cycle.index);
     this.wake(500);
   }

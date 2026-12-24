@@ -37,3 +37,23 @@ Written against the project's own frames, round by round. "Returned" means the w
 | Accessibility              | Accepted: focus stays on the language link and the change is announced.                                                           |
 
 The cat on the rug was returned too. It read as a striped cushion, so it is a cushion now, with the dent still in it.
+
+## Round 4. The first release, seen from outside
+
+| Role          | Bad                                                                  | Changed                                                                                            |
+| ------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| UX and type   | Body text and header are small next to the headings on a wide screen | Body 20 px, header 18 px, notes 17 px from 1100 px up; columns widened to keep the same line count |
+| Art direction | "There and back" and "Everybody's in" lie on the slide               | The lens shift moves the picture out from under them                                               |
+| Photography   | "Questions": a dark green throw fills half the frame                 | A new seat by the screen, looking back along the beam at the projector and the empty sofa          |
+| Modelling     | The throw is plasticine: waves from a sine, wavy edges               | A cloth simulation, dropped over the back of the sofa; knotted fringe follows the last row         |
+| Modelling     | A dark patch in the bottom of the carton looks like a hole           | The cushion of the stool came up through the cardboard; stool lowered, carton raised               |
+
+## Round 5. Into the slide, on stand-in layers
+
+| Role        | Bad                                                                       | Changed                                                                           |
+| ----------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| WebGL       | Behind the screen there was nothing at all: the layers did not compile    | The wall's depth needs the projection matrix in the fragment stage; declared      |
+| Motion      | The walk was over before anyone knew they were walking                    | Half the speed: about three seconds in, half that on the way back                 |
+| Photography | The walk ends with a nose against the window, the roof and the trees gone | It ends five metres in, where the house, the trees and the snow still move apart  |
+| UX and type | Cream words on snow                                                       | A shade at our own feet, under the words only                                     |
+| Direction   | The last slide was a white rectangle                                      | It is this room, photographed in the dark between two slides, with the hour on it |

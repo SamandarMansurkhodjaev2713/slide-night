@@ -23,7 +23,15 @@
 | 9   | Price         | Low, by the sofa                 | The sum is the slide                                     |
 | 10  | Question mark | At the screen, looking back      | The empty sofa asks the questions                        |
 | 11  | Snow          | Behind the projector again       | A slide from the wrong box                               |
-| 12  | White         | Standing up                      | Lights on, slides into the carton                        |
+| 12  | Tonight       | Standing up                      | This room, this hour; then somebody finds the switch     |
+
+## Stepping into a slide
+
+One slide jams. The mount hangs in the gate, the lamp keeps burning, and the picture has time to become a place: the camera walks up to the screen, through it, and stands where whoever took it stood. There is wind, there is snow in the air, the window is lit, and there is nobody there either. Then the cam lets go, a click, and it is the dark room again.
+
+Only the slides that have been rendered in depth do this. A flat photograph with a false zoom would say that memory is a trick; it is not used.
+
+The twelfth slide is this room. It is photographed from the hall in the black between two slides, with the hour in its corner and the last picture still on the wall. If the visitor has put in a photo, that is the one on the wall.
 
 ## Opening, magazine, language
 

@@ -37,6 +37,15 @@ test('the magazine opens, closes and leads to a slide', async ({ page }) => {
   await expect(page.locator('#price')).toHaveClass(/on/);
 });
 
+test('the last slide was taken tonight: dark first, then the lamp', async ({ page }) => {
+  await live(page);
+  await reach(page, 'lights');
+  await expect(page.locator('#lights')).toHaveClass(/on/);
+  const lamp = page.locator('[data-lights]').first();
+  await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+  await expect(lamp).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+});
+
 test('the sum follows the ruler and is still there on the order page', async ({ page }) => {
   await live(page);
   await reach(page, 'price');

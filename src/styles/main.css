@@ -337,7 +337,10 @@ html:not(.js) .own :is(.mount, input) {
 .js:not(.flat) .slot > .say {
   left: max(var(--edge), 5vw);
   bottom: 12vh;
-  width: min(31vw, 27rem);
+  width: min(32vw, 29rem);
+}
+.js:not(.flat) .slot > .say-snow {
+  width: min(36vw, 34rem);
 }
 /* A slide that can be walked into is two screens long: the room, then the place. */
 .js:not(.flat) .slot[data-deep] {
@@ -379,6 +382,20 @@ html:not(.js) .own :is(.mount, input) {
   opacity: 1;
   transition: opacity 0.24s 1.3s;
 }
+/* A finger drawn sideways turns the head; up and down is still the page. */
+.live body {
+  touch-action: pan-y pinch-zoom;
+}
+/* Snow and washing are white: the words stand in the shade at our own feet. */
+.live .there::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: auto 0 0;
+  height: min(46vh, 26rem);
+  background: linear-gradient(to top, #070505e6, #070505a6 38%, #07050500);
+  pointer-events: none;
+}
 .there p {
   margin: 0;
   font:
@@ -398,11 +415,11 @@ html:not(.js) .own :is(.mount, input) {
   background: radial-gradient(closest-side, #080504bf, #08050499 40%, #08050440 72%, #08050400);
   pointer-events: none;
 }
-.js:not(.flat) :is(.say-picnic, .say-yours, .say-ask) {
+.js:not(.flat) :is(.say-picnic, .say-yours) {
   left: auto !important;
   right: max(var(--edge), 5vw);
 }
-.js:not(.flat) :is(.say-picnic, .say-yours, .say-ask)::before {
+.js:not(.flat) :is(.say-picnic, .say-yours)::before {
   inset: -160px -24vw -260px -200px;
 }
 
@@ -850,6 +867,29 @@ html:not(.live) .magazine::backdrop {
   width: min(31vw, 27rem);
 }
 
+/* Read from an armchair, not from a desk. */
+@media (min-width: 1101px) and (min-height: 700px) {
+  body {
+    font-size: 20px;
+  }
+  .small {
+    font-size: 17px;
+  }
+  .tool {
+    font-size: 18px;
+    padding: 0 13px;
+  }
+  .word {
+    font-size: 23px;
+  }
+  .mount,
+  .field :is(input, select) {
+    font-size: 19px;
+  }
+  .key {
+    font-size: 18px;
+  }
+}
 @media (max-width: 1100px), (max-height: 640px) {
   .tools .wide {
     display: none;

@@ -44,13 +44,10 @@ export interface Place {
   readonly stride: number;
 }
 
-/** Up, a wave, another one, down, and a rest long enough to make one doubt it. */
+/** Three waves, and a rest long enough to make one doubt it. The eight poses are one swing of the arm and back. */
 const wave = (t: number): number => {
-  const k = t % 5.2;
-  if (k > 3.9) return 0;
-  const lift = Math.min(1, k / 0.6) * Math.min(1, (3.9 - k) / 0.7);
-  const e = lift * lift * (3 - 2 * lift);
-  return e * (4.6 + 2.2 * Math.sin(k * 5.4));
+  const k = Math.min(1, (t % 5.6) / 3.5);
+  return 24 * k * k * (3 - 2 * k);
 };
 
 export const PLACES: Record<PlaceName, Place> = {
@@ -59,8 +56,8 @@ export const PLACES: Record<PlaceName, Place> = {
       back: {},
       water: { kind: 'WATER' },
       heads: {},
-      boat: {},
       jetty: {},
+      boat: {},
     },
     air: {
       count: 110,
@@ -81,12 +78,12 @@ export const PLACES: Record<PlaceName, Place> = {
   washing: {
     layers: {
       back: {},
+      line: {},
       sheets0: { kind: 'CLOTH', sway: 0.05 },
       sheets1: { kind: 'CLOTH', sway: 0.045, shade: true },
       sheets2: { kind: 'CLOTH', sway: 0.045, shade: true },
       sheets3: { kind: 'CLOTH', sway: 0.05 },
       sheets4: { kind: 'CLOTH', sway: 0.05 },
-      line: {},
       grass: { kind: 'GRASS', sway: 0.0012 },
     },
     air: {
@@ -98,7 +95,7 @@ export const PLACES: Record<PlaceName, Place> = {
       big: 0.007,
       tint: [1.5, 1.35, 1.05],
     },
-    shade: { box: [0.41, 0.2, 0.17, 0.52], pose: wave },
+    shade: { box: [0.29945, 0.21028, 0.3732, 0.48785], pose: wave },
     way: [
       { at: [0, 0, 0], look: [-0.75, 0.22, 6.4], focal: 6.4, aperture: 0.014 },
       { at: [-0.35, 0.12, 2.6], look: [-0.85, 0.3, 6.6], focal: 3.8, aperture: 0.014 },
@@ -111,8 +108,8 @@ export const PLACES: Record<PlaceName, Place> = {
     layers: {
       back: {},
       ground: {},
-      house: {},
       trees: { kind: 'BRANCH', sway: 0.0008 },
+      house: {},
       glow: { kind: 'GLOW' },
     },
     air: {
@@ -126,8 +123,8 @@ export const PLACES: Record<PlaceName, Place> = {
     },
     way: [
       { at: [0, 0, 0], look: [0, -0.02, 14], focal: 13, aperture: 0.02 },
-      { at: [-0.35, -0.02, 3.4], look: [-0.5, -0.05, 14], focal: 10, aperture: 0.024 },
-      { at: [-0.75, 0.02, 7.6], look: [-0.9, 0, 15], focal: 6.2, aperture: 0.02 },
+      { at: [-0.3, -0.02, 2.3], look: [-0.3, 0, 14], focal: 11, aperture: 0.022 },
+      { at: [-0.75, 0.04, 4.7], look: [-0.5, 0.25, 14], focal: 9, aperture: 0.02 },
     ],
     stride: 0.62,
   },

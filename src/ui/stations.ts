@@ -78,6 +78,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     addEventListener('scroll', read, { passive: true });
     read();
     onLanguage(label);
+    addEventListener('lamp', label);
 
     // Tab walks through every slide, seen or not: bring the slide along.
     for (const [i, s] of slots.entries())

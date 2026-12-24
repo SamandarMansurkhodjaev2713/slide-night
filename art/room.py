@@ -179,39 +179,31 @@ def furniture():
     for s in (-1, 1): cushion((sx + s * .94, sy - .02, .42), (.20, .84, .42), 'sofa', (0, 0, 0), .4, 9 + s)
     for a in (-.8, .8):
         for b in (-.32, .32): lathe([(0, 0), (.014, 0), (.022, .13), (0, .13)], 'wood', (sx + a, sy + b, 0), v=14)
-    # a throw somebody has just got out from under: hung over the back, lying on whatever the cushions do underneath
-    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
-    def hit(o_, d_, far):
-        ok, p, *_ = bpy.context.scene.ray_cast(dg, Vector(o_), Vector(d_), distance=far); return p if ok else None
-    vs = []; fs = []; n, q = 30, 56; uv = []; path = []
-    for i in range(n + 1):
-        x = sx + .31 + .50 * i / n; line = [(sy - .432, .37 + .30 * k / 8) for k in range(9)]
-        for k in range(1, 15):
-            y = sy - .432 + .36 * k / 15; p = hit((x, y, 1.4), (0, 0, -1), .9); line.append((y, (p.z if p else .72)))
-        for k in range(8):
-            z = .84 - .32 * k / 7; p = hit((x, sy + .30, z), (0, -1, 0), .7); line.append(((p.y if p else sy - .08), z))
-        path.append(line)
-    def ease_(a, m_):  # cloth bridges the gaps: neighbours pull each other out of every hollow
-        for _ in range(m_): a = [[(sum(a[min(max(i + d, 0), n)][k][0] for d in (-1, 0, 1)) / 3, max(sum(a[min(max(i + d, 0), n)][k][1] for d in (-1, 0, 1)) / 3, a[i][k][1] if 8 < k < 23 else 0)) for k in range(len(a[0]))] for i in range(n + 1)]
-        return a
-    path = ease_(path, 14)
-    for i in range(n + 1):
-        line = path[i]; run = [0]
-        for a, b in zip(line, line[1:]): run.append(run[-1] + math.dist(a, b))
-        for j in range(q + 1):
-            u = i / n; s = j / q * run[-1]; k = max(1, next((e for e, r_ in enumerate(run) if r_ >= s), len(run) - 1)); f = (s - run[k - 1]) / max(run[k] - run[k - 1], 1e-6)
-            a, b = line[k - 1], line[k]; y, z = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
-            t_ = Vector((b[0] - a[0], b[1] - a[1])).normalized(); off = .017 + abs(noise.noise(Vector((u * 5, s * 4, 3)))) * .016 + .006 * (1 + math.sin(u * 21 + 2 * math.sin(s * 5)))
-            vs.append((sx + .31 + .50 * u + .03 * math.sin(s * 3 + 1), y - t_.y * off, z + t_.x * off)); uv.append((u * .5, s))
-    for i in range(n):
-        for j in range(q): a = i * (q + 1) + j; fs.append((a, a + q + 1, a + q + 2, a + 1))
-    for i in range(0, n + 1):  # knotted fringe along the hanging edge
-        x, y, z = vs[i * (q + 1)]; d = R.uniform(-.006, .006)
-        tube([(x, y - .003, z + .008), (x, y - .006, z - .006), (x + d * .5, y - .005, z - .026), (x + d, y - .004 + d, z - .052)], .0034, 'throw', v=5, taper=lambda t: 1.15 if t < .3 else .8 + .5 * t)
-    for i in range(0, n + 1):  # and the same along the edge that lies on the cushion
-        x, y, z = vs[i * (q + 1) + q]; d = R.uniform(-.006, .006)
-        tube([(x, y + .003, z + .008), (x, y + .005, z - .006), (x + d * .5, y + .010, z - .026), (x + d, y + .018 + d, z - .052)], .0034, 'throw', v=5, taper=lambda t: 1.15 if t < .3 else .8 + .5 * t)
-    o = add('throw', vs, fs, 'throw', smooth=180, uv=uv); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .007; o['smooth'] = 60
+    # a throw somebody has just got out from under: dropped over the back of the sofa and left to fall by itself
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); under = [o for o in bpy.context.scene.objects if o.type == 'MESH' and abs(o.matrix_world.translation.x) < 9 and any(m_ and m_.name.startswith('sofa') for m_ in o.data.materials)]
+    cv, cf = [], []
+    for o in under:
+        e = o.evaluated_get(dg).to_mesh(); k = len(cv); cv += [tuple(o.matrix_world @ v.co) for v in e.vertices]; cf += [tuple(k + i for i in f.vertices) for f in e.polygons]
+    me = bpy.data.meshes.new('under'); me.from_pydata(cv, [], cf); block = bpy.data.objects.new('under', me); bpy.context.collection.objects.link(block); c_ = block.modifiers.new('c', 'COLLISION'); block.collision.thickness_outer = .010; block.collision.cloth_friction = 60; block.collision.damping = .6
+    n, q = 44, 104; TW, TL = .56, 1.30; uv = [(TW * i / n, TL * j / q) for i in range(n + 1) for j in range(q + 1)]
+    # gathered a little across, and a touch askew: nobody hangs a throw with a ruler
+    vs = [(sx + .30 + (u_ - TW / 2) * .93 * math.cos(.09) - (v_ - .60) * math.sin(.09) + .27, sy - .30 + (v_ - .60) * math.cos(.09) + (u_ - TW / 2) * .09, 1.02 + .022 * math.sin(u_ * 34 + 1.3 * math.sin(v_ * 6)) + .008 * math.sin(u_ * 71)) for u_, v_ in uv]
+    fs = [(i * (q + 1) + j, (i + 1) * (q + 1) + j, (i + 1) * (q + 1) + j + 1, i * (q + 1) + j + 1) for i in range(n) for j in range(q)]
+    me = bpy.data.meshes.new('drop'); me.from_pydata(vs, [], fs); drop = bpy.data.objects.new('drop', me); bpy.context.collection.objects.link(drop); cl = drop.modifiers.new('cloth', 'CLOTH'); st = cl.settings
+    st.quality = 9; st.mass = .55; st.tension_stiffness = st.compression_stiffness = 22; st.shear_stiffness = 6; st.bending_stiffness = 1.3; st.air_damping = 2.2; st.tension_damping = st.compression_damping = 12; cl.collision_settings.distance_min = .006; cl.collision_settings.use_self_collision = True; cl.collision_settings.self_distance_min = .006; cl.collision_settings.friction = 40; cl.collision_settings.collision_quality = 4
+    sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, 130; cl.point_cache.frame_start, cl.point_cache.frame_end = 1, 130
+    kept = os.path.join(OUT, 'throw.npy')
+    if not os.path.exists(kept):  # eight minutes; delete the file to let it fall again
+        for fr in range(1, 131): sc.frame_set(fr)
+        np.save(kept, np.array([tuple(v.co) for v in drop.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh().vertices]))
+    vs = [tuple(float(k) for k in v) for v in np.load(kept)]; e = drop.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); print('THROW y %.2f..%.2f z %.2f..%.2f' % (min(v[1] for v in vs), max(v[1] for v in vs), min(v[2] for v in vs), max(v[2] for v in vs)), flush=True)
+    for o in (drop, block): bpy.data.objects.remove(o)
+    sc.frame_set(1)
+    for j, out in ((0, -1), (q, 1)):  # knotted fringe, falling the way the last row of the weave falls
+        for i in range(0, n + 1):
+            p_ = Vector(vs[i * (q + 1) + j]); d_ = (p_ - Vector(vs[i * (q + 1) + (j - out if j else 2)])).normalized(); d = R.uniform(-.006, .006); g = Vector((0, 0, -1)); w_ = d_ if d_.z < -.5 else (d_ * .8 + g * .35).normalized()
+            tube([tuple(p_ - d_ * .006), tuple(p_ + d_ * .008), tuple(p_ + d_ * .012 + w_ * .018 + Vector((d * .5, 0, 0))), tuple(p_ + d_ * .012 + w_ * .044 + Vector((d, 0, 0)))], .0030, 'throw', v=5, taper=lambda t: 1.15 if t < .3 else .8 + .5 * t)
+    o = add('throw', vs, fs, 'throw', smooth=180, uv=uv); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .006; o['smooth'] = 60
     # armchair on the right, turned to the screen
     ax, ay, az = 1.42, .55, .22; M = Matrix.Translation((ax, ay, 0)) @ Matrix.Rotation(az, 4, 'Z')
     at = lambda x, y, z: tuple(M @ Vector((x, y, z)))
@@ -370,9 +362,9 @@ def projector():
         o.data.materials.append(mat('corn')); ATLAS[N].append(o); shade(o, 180)
     # stool and the postal carton the slides will leave in
     cx, cy = -.46, -1.28
-    cushion((cx, cy, .40), (.46, .46, .16), 'chair', (0, 0, .2), .3, 31, piping=True)
+    cushion((cx, cy, .40), (.46, .46, .13), 'chair', (0, 0, .2), .3, 31, piping=True)
     for a in range(4): lathe([(0, 0), (.012, 0), (.019, .34), (0, .34)], 'wood', (cx + .15 * math.cos(a * 1.571 + .98), cy + .15 * math.sin(a * 1.571 + .98), 0), 'room', 14)
-    W, D, Hh, t = .34, .26, .125, .004; M = Matrix.Translation((cx, cy, .482)) @ Matrix.Rotation(.14, 4, 'Z'); q3 = lambda x, y, z: tuple(M @ Vector((x, y, z)))
+    W, D, Hh, t = .34, .26, .125, .004; M = Matrix.Translation((cx, cy, .489)) @ Matrix.Rotation(.14, 4, 'Z'); q3 = lambda x, y, z: tuple(M @ Vector((x, y, z)))
     box(q3(0, 0, t / 2), (W, D, t), 'card', N, rot=(0, 0, .14))
     for s in (-1, 1): box(q3(s * W / 2, 0, Hh / 2), (t, D, Hh), 'card', N, r=.0012, rot=(0, 0, .14), seg=1); box(q3(0, s * D / 2, Hh / 2), (W, t, Hh), 'card', N, r=.0012, rot=(0, 0, .14), seg=1)
     fl = .125
@@ -495,13 +487,15 @@ def bake(obs):
     for d in p.devices: d.use = d.type == 'METAL'
     s.cycles.device = 'GPU'; s.cycles.max_bounces = 6; s.cycles.diffuse_bounces = 5; s.world = bpy.data.worlds.new('w'); s.world.use_nodes = True; s.world.node_tree.nodes['Background'].inputs[1].default_value = 0
     s.render.bake.use_pass_direct = s.render.bake.use_pass_indirect = True; s.render.bake.use_pass_color = False; s.render.bake.margin = 6; s.cycles.use_denoising = False
-    meta = {}
+    known = os.path.join(OUT, 'light.json'); only = next((a[5:].split(',') for a in A if a.startswith('maps=')), None); meta = json.load(open(known)) if only and os.path.exists(known) else {}
     for name, o in obs.items():
+        if only and not any(k.startswith(name) for k in only): continue
         size = 1536 // (3 if LOW else 1); s.cycles.samples = 48 if LOW else 320
         im = bpy.data.images.new('lm', size, size, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
         for m in MATS.values():
             t = m.node_tree.nodes.get('bk') or m.node_tree.nodes.new('ShaderNodeTexImage'); t.name = 'bk'; t.image = im; m.node_tree.nodes.active = t
         for w in 'abc':
+            if only and f'{name}-{w}' not in only: continue
             im.pixels.foreach_set(np.zeros(size * size * 4, np.float32)); lights(w); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
             bpy.ops.object.bake(type='DIFFUSE', save_mode='INTERNAL'); a = np.zeros(size * size * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(size, size, 4); rgb = np.maximum(a[..., :3], 0)
             rgb = blur(rgb, a[..., 3] > .5, .9); mx = [float(np.percentile(rgb[..., c][a[..., 3] > .5], 99.7)) for c in range(3)]

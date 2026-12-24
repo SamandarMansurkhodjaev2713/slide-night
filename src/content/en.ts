@@ -137,7 +137,7 @@ export const en = {
   },
   lights: {
     h: 'That was the last one',
-    p: 'Somebody always says there must be another box. If there is, post it to us.',
+    p: 'It was taken tonight, in this room. Somebody always says there must be another box. If there is, post it to us.',
     alt: 'The lights are on. A sofa, a cushion with a cat-sized dent in it, a projector, and a cardboard box for the slides.',
   },
   order: {

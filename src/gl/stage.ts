@@ -411,13 +411,45 @@ export class Stage {
     else this.hand.move(0.5 - x * 0.5, y * 0.5 + 0.5);
   }
 
+  /**
+   * The last slide of the evening: this room, tonight, from the hall, with the slide before it still on the wall.
+   * Taken in the dark between two slides, and painted over before the browser shows a frame.
+   */
+  photograph(cycle: Cycle): HTMLCanvasElement | null {
+    // Somebody has opened the page on its last slide: there has been no evening yet.
+    if (!this.slide) return null;
+    const { shot, place, glow, progress } = this;
+    if (place) place.scene.visible = false;
+    this.place = null;
+    this.indoors = false;
+    this.glow = 0;
+    this.progress = 0.8;
+    this.shot = (this.upright ? TALL : WIDE).cat;
+    const posed = Object.assign(Object.create(cycle) as Cycle, {
+      shutter: 1,
+      drop: 1,
+      focus: 0,
+      settle: 0,
+      over: 0,
+    });
+    this.frame(0, posed);
+    const from = this.renderer.domElement;
+    const to = document.createElement('canvas');
+    [to.width, to.height] = this.upright ? [720, 1080] : [1080, 720];
+    const k = Math.max(to.width / from.width, to.height / from.height) * 1.12;
+    const [w, h] = [from.width * k, from.height * k];
+    to.getContext('2d')?.drawImage(from, (to.width - w) / 2, (to.height - h) / 2, w, h);
+    Object.assign(this, { shot, place, glow, progress });
+    return to;
+  }
+
   frame(dt: number, cycle: Cycle): void {
     this.time += dt;
     const { light, screen, post, camera, view } = this;
     this.menu.step(this.open ? 1 : 0, this.still ? 1000 : this.open ? 10 : 14, dt);
     // The magazine opens from the room, so whoever is inside a slide is brought back out of it first.
     const wish = this.place && !this.open && !cycle.jammed ? this.wish : 0;
-    if (this.depth.value < wish || cycle.steady) this.depth.step(wish, wish ? 2.7 : 4.2, dt);
+    if (this.depth.value < wish || cycle.steady) this.depth.step(wish, wish ? 1.4 : 2.6, dt);
     const lamp = this.lamp;
     this.glow = this.still ? this.bulb : ease(this.glow, this.bulb, this.bulb ? 13 : 8, dt);
     // Filament colour follows its heat.
