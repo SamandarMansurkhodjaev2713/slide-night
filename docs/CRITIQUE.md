@@ -95,4 +95,59 @@ The cat on the rug was returned too. It read as a striped cushion, so it is a cu
 | Frontend      | The page stops for 80 ms while the driver is asked about a shader        | It is asked only in development                                                                      |
 | Frontend      | The colour of a slide is read back from six million pixels               | It is read from the small copy that is in the magazine anyway                                        |
 | Modelling     | A second light hangs under the lamp of the house, a gap between two logs | The close piece of the wall is rendered again                                                        |
-| Accessibility | The remote control belongs to no landmark                                  | It is navigation, and says so                                                                        |
+| Accessibility | The remote control belongs to no landmark                                | It is navigation, and says so                                                                        |
+
+## Round 9. Whose hand is on the page
+
+| Role        | Bad                                                                           | Changed                                                                                                      |
+| ----------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Motion      | On a phone the page snaps to every slide and stops there whether asked or not | No snapping anywhere. Every position is a finished picture, so there is nothing to snap to                   |
+| Motion      | An arrow key flies through the walk of a deep slide on its way to the next    | The page jumps under the picture; one slide goes up, another comes down                                      |
+| Direction   | One can stop half way through the wall, on a caption that says "outside"      | That step is taken whole, forwards and back                                                                  |
+| Motion      | A quick fling flashes the words of every slide it passes                      | Words leave with the light and come down with the slide that stays                                           |
+| Frontend    | The address bar of a phone slides away and the picture is squashed            | The picture is as tall as the window can get, and is measured there                                          |
+| Interaction | Header buttons only get an underline; open questions look like closed ones    | A filament under the word that stays lit while the thing is on; a small slide that is turned upright and lit |
+| Interaction | On a phone a pressed button keeps its hover after the finger has gone         | Hovering belongs to a mouse only                                                                             |
+| Motion      | The last name in the magazine can be read after 600 ms                        | After 330 ms; and the names go back up into the drum instead of vanishing                                    |
+| Motion      | Between the slide and the order page there is a blank                         | The light goes out, and the mount that was pressed grows into the address label                              |
+| Sound       | Switched off inside a slide, the wind goes on                                 | One gain for everything; the choice is remembered, nothing is louder than -9 dB                              |
+| Sound       | The places only hiss                                                          | Water laps and the boat knocks, birds and a filling sheet, a stove behind the window and snow off a branch   |
+
+## Round 10. What is there to look at in the dark
+
+| Role          | Bad                                                                                                            | Changed                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Art direction | Between two slides there are 360 ms of black, and black is not a picture                                       | 200 ms, and not black: the light goes round inside the housing and the teeth of the drum cross the wall and the cloth                        |
+| Motion        | A far jump through the magazine is half a second of nothing                                                    | We stay over the drum, the fan folds back, somebody winds it on tooth by tooth; then the light comes back and we are in front of the picture |
+| Motion        | On a change of language the words turn over twice, and for two frames the new ones stand there before the turn | One turn, the slide's own. The words change when they stand edge on and cannot be read                                                       |
+| Direction     | On the way to the order page the room goes black before the box is there                                       | The room stays, goes orange and out like a lamp, and the next one is already lit behind it                                                   |
+| Frontend      | The last picture of the evening could be taken from above the drum, if it was asked for from the magazine      | It is always taken from the hall                                                                                                             |
+| Reader        | For one frame the names in the magazine lie on top of the words of the page                                    | The words come back when the names have gone                                                                                                 |
+| Motion        | On the way through the wall the sky is black for one frame                                                     | The camera knows which of the two worlds it is in before it draws                                                                            |
+
+## Round 11. The other visitors
+
+| Role          | Bad                                                                                   | Changed                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend      | A browser without a graphics card works for minutes on a frame, with words on black   | A small task before anything is fetched: a card does it in a few milliseconds, a processor does not, and then the page is photographs at once |
+| Art direction | That page is a column of pictures with captions under them: another site              | The photographs fill the window and the words stand where they stand in front of the projector                                                |
+| Design        | On a tablet held upright the shade behind the words ends in the middle of the picture | It goes from edge to edge; the words are larger, the label is two columns wide and its button is on the first screen                          |
+| Reliability   | One picture that does not arrive takes the whole room with it                         | Everything is asked for once more before anybody gives up                                                                                     |
+| Shaders       | A single wrong number in the light can grow into a black square                       | Powers and roots never see a negative, and the last pass throws away what is not a number                                                     |
+| Performance   | Making a JPEG of the visitor's photograph for a page nobody sees costs a frame        | Only made for the page that shows it                                                                                                          |
+
+## Round 12. A stranger with a telephone
+
+| Role          | Bad                                                                                 | Changed                                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Reader        | Four seconds of black with a title and a button, longer on a phone. It looks broken | A photograph of the same frame from the first paint; the projector takes over without a seam                           |
+| Reader        | Whoever scrolls before the room is ready scrolls through black                      | Every slide has its photograph, the nearest are fetched first, the old one stays until the new one is here             |
+| Projectionist | On a phone the screen stays dark while a film of 150 KB is in the post              | Small copies of all seven are in memory before the lamp is lit; one goes up at once, out of focus, and is pulled sharp |
+| Photography   | A slide is soft for almost a second after the page has stopped                      | A stiffer spring: sharp within a quarter of a second                                                                   |
+| Interaction   | The pictures in the fan are black for the first three seconds                       | They are drawn as soon as the room is up, or when the fan is asked for                                                 |
+| Interaction   | On a phone there is no remote control, no light switch and no sound                 | Four keys under the thumb                                                                                              |
+| Interaction   | "Previous slide" on the first slide does nothing and says nothing                   | The key is down and grey, and says so to a screen reader                                                               |
+| Interaction   | The sound button answers after 655 ms                                               | The word changes at once, the speaker wakes up a frame later                                                           |
+| Frontend      | After a change of language the tab looks for its icon in the wrong folder           | Its address is made absolute before the page changes its own                                                           |
+| Frontend      | In Safari a wheel turned while the magazine opens rolls the page behind it          | The magazine keeps the wheel to itself                                                                                 |
+| Reliability   | If the graphics card is lost the page turns into another page and jumps             | The photograph of the same slide comes back, and the projector returns if the card does                                |

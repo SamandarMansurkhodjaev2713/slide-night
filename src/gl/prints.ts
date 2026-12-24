@@ -28,7 +28,7 @@ void main() {
   vec4 ink = texture(uInk, vT); if (ink.a < .02) discard;
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP);
   vec3 E = zones(vP, N, .3) + uLamp * (.34 + .3 * max(0., N.y)) + uMoon * .03 + spill(vP, N) * 1.4;
-  float f = .04 + .96 * pow(1. - max(0., dot(N, V)), 5.);
+  float f = .04 + .96 * pow(1. - clamp(dot(N, V), 0., 1.), 5.);
   frag = vec4(ink.rgb / max(ink.a, .01) * E + uGlass * f * (mirror(vP, reflect(-V, N), .06) + E * .5), ink.a);
 }`;
 

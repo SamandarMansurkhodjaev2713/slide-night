@@ -1,62 +1,92 @@
 import { Machine } from './audio/machine';
+import { able } from './gl/able';
 import type { Evening } from './scene';
-import { indexOf } from './state/deck';
 import { euros } from './state/price';
 import { recall, remember } from './state/store';
-import { $, $$, calm, onLanguage, strings } from './ui/dom';
+import { $, $$, calm, fit, onLanguage, say, strings } from './ui/dom';
+import { label, written } from './ui/label';
 import { language } from './ui/language';
 import { magazine } from './ui/magazine';
-import { order } from './ui/order';
+import { named, order } from './ui/order';
 import { price } from './ui/price';
-import { stations } from './ui/stations';
+import { arrived, stations } from './ui/stations';
 import { yours } from './ui/yours';
 
 const root = document.documentElement;
 const machine = new Machine();
 const home = strings.page === 'home';
+root.dataset['run'] = '';
 let evening: Evening | null = null;
 const scene = (): Evening | null => evening;
 
 const amount = price(strings, (text) => evening?.setPrice(text));
 const path = home ? stations(scene, machine) : null;
-if (home) yours(scene, strings);
-if (strings.page === 'order') order(scene, amount);
-magazine(scene, path);
+path?.attach();
+const own = home ? yours(scene, strings) : null;
+if (strings.page === 'order') order(scene, amount, machine);
+label(amount);
+magazine(scene, path, machine);
 language(scene);
 
 const sound = (): void => {
-  for (const x of $$('[data-sound]')) {
-    x.textContent = strings.sound[machine.on ? 1 : 0];
-    x.setAttribute('aria-pressed', String(machine.on));
-  }
+  for (const x of $$('[data-sound]')) say(x, strings.sound[machine.on ? 1 : 0], machine.on);
 };
-for (const b of $$('[data-sound]'))
-  b.addEventListener('click', () => void machine.toggle().then(sound));
+const hear = async (): Promise<void> => {
+  // The button answers first: a loudspeaker may take half a second to wake up.
+  const done = machine.toggle();
+  sound();
+  await done;
+  remember('sound', machine.on ? '1' : null, 'localStorage');
+  sound();
+};
+for (const b of $$('[data-sound]')) b.addEventListener('click', () => void hear());
 onLanguage(sound);
+// Asked for on an earlier evening: a browser lets it begin only with the first touch.
+if (recall('sound', 'localStorage') === '1') {
+  const wait = new AbortController();
+  for (const e of ['pointerup', 'keydown'] as const)
+    addEventListener(
+      e,
+      (x) => {
+        wait.abort();
+        if (!machine.on && !(x.target as Element).closest('[data-sound]')) void hear();
+      },
+      { signal: wait.signal },
+    );
+}
+// Everything made of cardboard or steel says so when it is pressed.
+addEventListener('pointerdown', (e) => {
+  const what = (e.target as Element).closest('.mount, .key, summary, .remote button');
+  if (what) machine.play(what.matches('.key, .remote button') ? 'switch' : 'card');
+});
+addEventListener('input', ({ target }) => {
+  if (target === $('#count')) machine.play('tick');
+  if (target === $('#wipe')) machine.play('foam');
+});
 
 document.addEventListener('visibilitychange', () => {
   machine.hush(document.hidden);
   evening?.hide(document.hidden);
 });
 
-/** The picture on the page works without the projector; this only decides whether to bring it in. */
+const canvas = $<HTMLCanvasElement>('canvas.stage');
+
+/** The page works without the projector; this only decides whether to bring it in. */
 async function projector(): Promise<void> {
-  const canvas = $<HTMLCanvasElement>('canvas.stage');
   if (!canvas) return;
-  const probe = document.createElement('canvas').getContext('webgl2');
-  if (!probe) throw new Error('no webgl2');
-  probe.getExtension('WEBGL_lose_context')?.loseContext();
   const { Evening } = await import('./scene');
-  const start = home ? (path?.current() ?? 0) : indexOf('title');
-  evening = await Evening.open({
+  fit();
+  const { lang } = strings;
+  const ready = await Evening.open({
     canvas,
     strings,
     machine,
     still: calm.matches,
-    long: home && start === 0 && recall('seen') !== '1',
-    start,
+    sharp: Math.min(1, Number(recall('sharp') ?? 1) || 1),
     price: euros(amount.value, strings.lang),
-    onSwap: (i) => path?.show(i),
+    guest: (written()?.name ?? '').replaceAll('|', ' ').slice(0, 24),
+    onLift: () => path?.show(-1),
+    onDrop: (i) => path?.show(i),
     onDepth: (inside) => {
       const slot = $('.slot.on');
       const [here, there] = inside
@@ -64,46 +94,84 @@ async function projector(): Promise<void> {
         : ['[data-leave]', '[data-enter]'];
       const held = !!slot && slot.querySelector(here) === document.activeElement;
       root.classList.toggle('in', inside);
+      arrived();
       // The button that was pressed is gone, so the keyboard waits on the one that undoes it.
       if (held) slot.querySelector<HTMLElement>(there)?.focus({ preventScroll: true });
     },
   });
-  if (strings.page === 'order')
-    evening.special('order', { key: 'white', card: 'white', text: '' }, true, false);
+  if (strings.page === 'order') {
+    const mine = written();
+    if (mine) ready.special('yours', named(mine.name), false, false);
+    else ready.special('order', { key: 'white', card: 'white', text: '' }, true, false);
+  }
   if (strings.page === 'lost') {
-    evening.special(
+    ready.special(
       'lost',
       { key: 'lost', url: `${strings.root}slides/picnic.webp`, focal: 0.4 },
       false,
       false,
     );
-    evening.burn();
+    ready.burn();
   }
-  await evening.begin();
-  remember('seen', '1');
+  // While it was being carried in somebody may have turned pages, moved the ruler, put a slide in.
+  ready.resize();
+  ready.setPrice(euros(amount.value, strings.lang));
+  const slide = own?.();
+  if (slide) ready.setPhoto(slide);
+  await ready.thumbs().catch(() => undefined);
+  await ready.begin(path?.current() ?? 0);
+  evening = ready;
   root.classList.add('live');
-  // Whoever wants to get on is let through at once.
-  for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const)
-    addEventListener(e, () => evening?.hurry(), { once: true, passive: true });
-  setTimeout(() => void evening?.thumbs().catch(() => undefined), 2800);
-  path?.attach();
-  addEventListener('resize', () => evening?.resize());
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    flat();
-  });
+  setTimeout(() => {
+    if (evening) root.classList.remove('waiting');
+  }, 400);
+  if (strings.lang !== lang) ready.turnOver(() => undefined);
+  path?.sync();
+  setTimeout(() => void evening?.films(), 300);
 }
 
-/** No projector: the same evening as a page with photographs of it. */
-function flat(): void {
-  root.classList.remove('live');
-  root.classList.add('flat');
+/**
+ * Until the projector is ready, and whenever it is taken away, a photograph of the same moment hangs in its place
+ * and the page is already a page: it scrolls, the words follow, everything that is shown can be pressed.
+ */
+function photographs(): void {
   evening?.close();
   evening = null;
+  root.classList.remove('live', 'in');
+  root.classList.add('waiting');
+  path?.sync();
 }
+addEventListener('resize', () => {
+  fit();
+  evening?.resize();
+});
+addEventListener('pagehide', () => {
+  if (evening) remember('sharp', evening.sharp.toFixed(2));
+});
+canvas?.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  photographs();
+});
+let returns = 0;
+canvas?.addEventListener('webglcontextrestored', () => {
+  if (returns++ < 3) begin();
+});
+
+/** No graphics card at all: the same evening as a long page of photographs. */
+const flat = (): void => {
+  root.classList.remove('waiting');
+  root.classList.add('flat');
+  path?.sync();
+};
 
 const begin = (): void => {
-  projector().catch(flat);
+  projector().catch(photographs);
 };
-// Words first. The room weighs three megabytes and can come in after them.
-requestAnimationFrame(() => setTimeout(begin, 30));
+// The order page has its photograph ready before anybody asks for it.
+if (home)
+  setTimeout(() => {
+    const tall = innerWidth / innerHeight <= 0.85;
+    new Image().src = `${strings.root}stills/order${tall ? '-tall' : ''}.webp`;
+  }, 6000);
+// Words and the photograph first. The room weighs three megabytes and can come in after them.
+requestAnimationFrame(() => setTimeout(() => (able() ? begin() : flat()), 30));

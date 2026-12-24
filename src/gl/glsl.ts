@@ -7,8 +7,14 @@ uniform vec4 uRect;   // centre x, y and half width, height of the picture on th
 uniform vec4 uCrop;   // which part of the film is shown: offset, scale
 uniform float uWall;  // z of the screen
 uniform vec3 uLens;
-uniform float uGain, uTime;
+uniform float uGain, uTime, uShutter, uTeeth;
 const float PI = 3.14159265;
+
+/** The shadow of the drum's eighty teeth, thrown round the room by the light that gets out between them. */
+float teeth(vec3 p) {
+  float s = sin(atan(p.z - 1.2, p.x - .32) * 80. + uTeeth * 2. * PI);
+  return 1. + .42 * s * smoothstep(.1, .5, length(p.xz - vec2(.32, 1.2)));
+}
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) {
@@ -54,7 +60,7 @@ vec3 zones(vec3 P, vec3 N, float wrap) {
 
 export const BEAM = /* glsl */ `
 uniform sampler2D uHand;
-uniform float uHandOn, uDrop, uShutter;
+uniform float uHandOn, uDrop;
 const float HAND = .36; // how far down the beam the hand is held
 
 /** s runs from 0 at the lens to 1 at the screen; xy is the place on the picture this ray is heading for. */

@@ -1,9 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
-const live = async (page: Page, path = './'): Promise<void> => {
+/** The page in whatever way this machine can show it: with the projector, or as photographs. */
+const open = async (page: Page, path = './'): Promise<boolean> => {
   await page.goto(path);
-  await expect(page.locator('html')).toHaveClass(/live/, { timeout: 40_000 });
+  await expect(page.locator('html')).toHaveClass(/live|flat/, { timeout: 50_000 });
+  return page.evaluate(() => document.documentElement.classList.contains('live'));
+};
+/** The projector itself. Runs on any computer with a graphics card; GitHub's machines have none. */
+const live = async (page: Page, path = './'): Promise<void> => {
+  test.skip(!(await open(page, path)), 'no graphics card here');
 };
 const reach = (page: Page, id: string) =>
   page.evaluate((x) => {
@@ -26,7 +32,7 @@ test('scroll clicks through the slides and the words follow', async ({ page }) =
 });
 
 test('the magazine opens, closes and leads to a slide', async ({ page }) => {
-  await live(page);
+  await open(page);
   await page.locator('[data-menu]').click();
   await expect(page.locator('.magazine')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -34,7 +40,7 @@ test('the magazine opens, closes and leads to a slide', async ({ page }) => {
   await expect(page.locator('[data-menu]')).toBeFocused();
   await page.locator('[data-menu]').click();
   await page.locator('.magazine a[href$="#price"]').click();
-  await expect(page.locator('#price')).toHaveClass(/on/);
+  await expect(page.locator('#price h2')).toBeInViewport();
 });
 
 test('the last slide was taken tonight: dark first, then the lamp', async ({ page }) => {
@@ -71,9 +77,9 @@ test('one can step into a slide and come back', async ({ page }) => {
 });
 
 test('the sum follows the ruler and is still there on the order page', async ({ page }) => {
-  await live(page);
+  await open(page);
   await reach(page, 'price');
-  await expect(page.locator('#price')).toHaveClass(/on/);
+  await expect(page.locator('#price h2')).toBeInViewport();
   const before = await page.locator('#price [data-price]').first().textContent();
   await page.locator('#count').focus();
   await page.keyboard.press('ArrowRight');
@@ -84,9 +90,9 @@ test('the sum follows the ruler and is still there on the order page', async ({ 
 });
 
 test('a visitor puts a photo in the gate and takes it out', async ({ page }) => {
-  await live(page);
+  await open(page);
   await reach(page, 'yours');
-  await expect(page.locator('#yours')).toHaveClass(/on/);
+  await expect(page.locator('#yours h2')).toBeInViewport();
   await page.locator('#photo').setInputFiles('art/lake.jpg');
   await expect(page.locator('.gate[data-state="full"]')).toBeVisible();
   await page.locator('[data-photo="remove"]').click();
@@ -98,7 +104,7 @@ test('a visitor puts a photo in the gate and takes it out', async ({ page }) => 
 });
 
 test('the form says what is wrong, then puts the name on the screen', async ({ page }) => {
-  await live(page, './order.html');
+  await open(page, './order.html');
   await page.locator('button[type="submit"]').click();
   await expect(page.locator('#name')).toBeFocused();
   await expect(page.locator('#name')).toHaveAttribute('aria-invalid', 'true');
@@ -112,8 +118,74 @@ test('the form says what is wrong, then puts the name on the screen', async ({ p
   await expect(page.locator('#email')).toHaveValue('vera@example.com');
 });
 
-test('sound is off until asked', async ({ page }) => {
+test('the page remembers whose label is written, in both languages', async ({ page }) => {
+  await open(page, './order.html');
+  await page.locator('#name').fill('Vera Lind');
+  await page.locator('#email').fill('vera@example.com');
+  await page.locator('#address').fill('12 Mill Street, Porto');
+  await page.locator('button[type="submit"]').click();
+  await expect(page.locator('.done')).toBeVisible();
+  await open(page);
+  await expect(page.locator('#title .lead')).toContainText('Vera Lind');
+  await expect(page.locator('#title .mount')).toHaveText('See the label');
+  await page.locator('[data-lang]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page.locator('#title .lead')).toContainText('Vera Lind');
+  await expect(page.locator('#title .mount')).toHaveText('Посмотреть ярлык');
+  await open(page, './order.html');
+  await expect(page.locator('[data-said]')).toContainText('Vera Lind');
+});
+
+test('nothing scrolls the page but the visitor', async ({ page }) => {
+  const lit = await open(page);
+  const at = () => page.evaluate(() => scrollY);
+  for (const share of [0.13, 0.31, 0.52, 0.77]) {
+    const asked = await page.evaluate((k) => {
+      const y = Math.round((document.documentElement.scrollHeight - innerHeight) * k);
+      scrollTo({ top: y, behavior: 'instant' });
+      return y;
+    }, share);
+    await page.waitForTimeout(700);
+    expect(Math.abs((await at()) - asked)).toBeLessThan(2);
+    if (lit) await expect(page.locator('.slot.on')).toHaveCount(1);
+  }
+  const before = await at();
+  await page.locator('[data-menu]').click();
+  await expect(page.locator('.magazine')).toBeVisible();
+  await page.mouse.wheel(0, 400);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.magazine')).toBeHidden();
+  expect(Math.abs((await at()) - before)).toBeLessThan(2);
+});
+
+test('the page listens while the lamp is still warming up', async ({ page }) => {
   await live(page);
+  // A phone in the emulator has no wheel; a key does the same.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#lake')).toHaveClass(/on/, { timeout: 8_000 });
+});
+
+test('the words change language once, edge on', async ({ page }) => {
+  await live(page);
+  await reach(page, 'price');
+  await expect(page.locator('#price')).toHaveClass(/on/);
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => {
+    const words = document.querySelector('#price > .say');
+    const title = words?.querySelector('h2');
+    if (!words || !title) return;
+    new MutationObserver(() => {
+      const { width } = words.getBoundingClientRect();
+      document.documentElement.dataset['edge'] = String(Math.round(width));
+    }).observe(title, { characterData: true, subtree: true, childList: true });
+  });
+  await page.locator('[data-lang]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-edge', /^\d{1,2}$/);
+  await expect(page.locator('#price > .say')).not.toHaveClass(/over/);
+});
+
+test('sound is off until asked', async ({ page }) => {
+  await open(page);
   const button = page.locator('[data-sound]').first();
   if (!(await button.isVisible())) await page.locator('[data-menu]').click();
   const seen = page.locator('[data-sound]:visible').first();
@@ -131,12 +203,75 @@ test('the chosen language is remembered, and a link still wins', async ({ page }
 
 for (const path of ['./', './ru/', './order.html', './ru/order.html', './404.html'])
   test(`nothing sticks out and axe is quiet on ${path}`, async ({ page }) => {
-    await live(page, path);
+    await open(page, path);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(over).toBeLessThanOrEqual(0);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => v.id)).toEqual([]);
   });
+
+test('a photograph of the room hangs there before the projector is ready', async ({ page }) => {
+  // The room never comes. The page has to manage without it.
+  await page.route('**/room/**', () => undefined);
+  await page.goto('./');
+  const html = page.locator('html');
+  // Long enough for a machine without a graphics card to say so.
+  await page.waitForTimeout(1200);
+  test.skip(await html.evaluate((e) => e.classList.contains('flat')), 'no graphics card here');
+  const shown = (id: string) =>
+    page.locator(`#${id} .still img`).evaluate((e: HTMLImageElement) => {
+      const { width, height } = e.getBoundingClientRect();
+      return e.naturalWidth > 0 && width >= innerWidth && height >= innerHeight;
+    });
+  await expect.poll(() => shown('title'), { timeout: 3_000 }).toBe(true);
+  for (const id of ['picnic', 'price']) {
+    await reach(page, id);
+    await expect(page.locator(`#${id}`)).toHaveClass(/on.*hung|hung.*on/);
+    expect(await shown(id)).toBe(true);
+    await expect(page.locator('.slot.hung')).toHaveCount(1);
+  }
+  await page.locator('[data-lang]').click();
+  await expect(html).toHaveAttribute('lang', 'ru');
+  await expect.poll(() => shown('price')).toBe(true);
+});
+
+test('the remote control goes one slide at a time and stops at both ends', async ({ page }) => {
+  await live(page);
+  const back = page.locator('.remote [data-step="-1"]');
+  const next = page.locator('.remote [data-step="1"]');
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+  await next.click();
+  await expect(page.locator('#lake')).toHaveClass(/on/);
+  await expect(back).not.toHaveAttribute('aria-disabled', 'true');
+  await back.click();
+  await expect(page.locator('#title')).toHaveClass(/on/);
+  await reach(page, 'lights');
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('the tab keeps its icon when the address changes with the language', async ({ page }) => {
+  await open(page);
+  const icon = () => page.locator('link[rel="icon"]').evaluate((e: HTMLLinkElement) => e.href);
+  const before = await icon();
+  await page.locator('[data-lang]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  expect(await icon()).toBe(before);
+});
+
+test('without a graphics card the evening is a page of photographs', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  expect(await open(page)).toBe(false);
+  await expect(page.locator('#title .still img')).toBeInViewport();
+  await page.locator('[data-lang]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await page.locator('[data-menu]').click();
+  await page.locator('.magazine a[href$="#snow"]').click();
+  await expect(page.locator('#snow h2')).toBeInViewport();
+  await expect(page.locator('#snow .still img')).toBeVisible();
+  await expect(page.locator('[data-enter]:visible')).toHaveCount(0);
+});
 
 test('without scripts the whole story is still a page', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });

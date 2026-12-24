@@ -7,6 +7,7 @@ import {
   Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { bring } from './bring';
 
 interface Entry {
   atlas: 'room' | 'near';
@@ -31,8 +32,7 @@ type Three = [Uint32Array<ArrayBuffer>, Uint32Array<ArrayBuffer>, Uint32Array<Ar
 
 /** Twenty bytes a vertex: quantised in art/pack.mjs, unpacked on the GPU by scale and offset. */
 export async function unpack(url: string): Promise<{ parts: Part[]; light: Peaks }> {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`room ${answer.status}`);
+  const answer = await bring(url);
   const [data] = await Promise.all([answer.arrayBuffer(), MeshoptDecoder.ready]);
   const length = new DataView(data).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length))) as {

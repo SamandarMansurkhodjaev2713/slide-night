@@ -110,10 +110,11 @@ export class View {
     aspect: number,
     reference: number,
     range: readonly [number, number],
+    margin = 1,
   ): void {
     const half = Math.tan((this.fov * Math.PI) / 360);
     // A narrower frame keeps the width of the shot, a wider one keeps the height.
-    const tan = aspect < reference ? (half * reference) / aspect : half;
+    const tan = margin * (aspect < reference ? (half * reference) / aspect : half);
     camera.fov = (Math.atan(tan) * 360) / Math.PI;
     camera.aspect = aspect;
     [camera.near, camera.far] = range;

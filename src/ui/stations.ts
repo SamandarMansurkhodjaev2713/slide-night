@@ -1,15 +1,22 @@
 import type { Machine } from '../audio/machine';
 import type { Evening } from '../scene';
 import { indexOf } from '../state/deck';
-import { $, $$, calm, onLanguage, strings } from './dom';
+import { $, $$, fit, frame, onLanguage, say, strings } from './dom';
 
 export interface Path {
   current(): number;
-  /** Bring the words of one slide up. Called in the dark. */
+  /** Bring the words of one slide up, or put all of them away: -1. */
   show(index: number): void;
   attach(): void;
-  to(index: number, now?: boolean): void;
+  /** The projector has arrived: tell it where the page is. */
+  sync(): void;
+  to(index: number): void;
 }
+
+/** Whoever pressed "step inside" has got there, or has gone somewhere else. */
+export const arrived = (): void => {
+  for (const b of $$('[data-enter]')) b.setAttribute('aria-busy', 'false');
+};
 
 /** The page is a strip of slides. Scrolling passes them; each one that reaches the middle is a click. */
 export function stations(scene: () => Evening | null, machine: Machine): Path {
@@ -17,11 +24,20 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
   const root = document.documentElement;
   // Measured when the layout changes, never while it scrolls.
   let tops: number[] = [];
-  let tall = innerHeight;
+  let tall = frame.h;
+  /** Which slide, and how far down it: survives a turned phone and a pulled window. */
+  let place: [number, number] | null = null;
   const measure = (): void => {
-    tall = innerHeight;
+    const was = tops;
+    fit();
+    tall = frame.h;
     tops = slots.map((s) => s.offsetTop);
     tops.push(document.documentElement.scrollHeight);
+    if (!place || Math.abs((was.at(-1) ?? 0) - (tops.at(-1) ?? 0)) < 2) return;
+    const [i, share] = place;
+    const from = tops[i] ?? 0;
+    const top = from + ((tops[i + 1] ?? from) - from) * share - tall / 2;
+    scrollTo({ top, behavior: 'instant' });
   };
   new ResizeObserver(measure).observe(document.body);
   addEventListener('resize', measure);
@@ -36,35 +52,93 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
   const into = (i: number): void => {
     const top = tops[i] ?? 0;
     const end = (tops[i + 1] ?? top) - top;
-    // Everything on the screen is pinned, so the page itself may jump: the walk is what is seen.
     scrollTo({ top: top + end * 0.76 - tall / 2, behavior: 'instant' });
   };
-  const to = (i: number, now = false): void => {
-    if (!slots[i]) return;
-    scrollTo({ top: tops[i] ?? 0, behavior: now || calm.matches ? 'instant' : 'smooth' });
+  /**
+   * Everything on the screen is pinned, so the page itself may jump: what is seen is one slide going up and
+   * another coming down, however far apart they are. Nobody is flown through the whole evening.
+   */
+  const to = (i: number): void => {
+    if (slots[i]) scrollTo({ top: tops[i] ?? 0, behavior: 'instant' });
+  };
+  /** Photographs are fetched one after another, the nearest first, for as long as they are needed. */
+  let hung = 0;
+  let fetching = false;
+  const photographs = async (): Promise<void> => {
+    if (fetching) return;
+    fetching = true;
+    const all = slots.map((s) => $<HTMLImageElement>('.still img', s));
+    while (root.classList.contains('waiting')) {
+      const next = all
+        .map((image, i) => ({ image, far: i < hung ? (hung - i) * 2.5 : i - hung }))
+        .filter(({ image }) => image?.loading === 'lazy')
+        .sort((a, b) => a.far - b.far)[0]?.image;
+      if (!next) break;
+      next.loading = 'eager';
+      await new Promise((ok) => {
+        next.onload = next.onerror = ok;
+        setTimeout(ok, 4000);
+      });
+    }
+    fetching = false;
+  };
+  /** The old photograph stays up until the new one is here. */
+  const hang = async (i: number): Promise<void> => {
+    hung = i;
+    const image = $<HTMLImageElement>('.still img', slots[i]);
+    if (!image) return;
+    image.loading = 'eager';
+    await image.decode().catch(() => undefined);
+    if (hung !== i) return;
+    slots.forEach((s, k) => s.classList.toggle('hung', k === i));
+    root.classList.add('lit');
+    void photographs();
   };
   const show = (index: number): void => {
+    if (index >= 0 && root.classList.contains('waiting')) void hang(index);
     slots.forEach((s, i) => s.classList.toggle('on', i === index));
-    root.dataset['slide'] = slots[index]?.id ?? '';
+    arrived();
+    // The first words were there before the lamp: they do not have to arrive.
+    if (index < 0) root.classList.add('moved');
+    if (slots[index]) root.dataset['slide'] = slots[index].id;
   };
 
-  const lights = $<HTMLButtonElement>('[data-lights]');
+  const lights = $$('[data-lights]');
   const label = (): void => {
     const on = scene()?.lightsOn ?? false;
-    if (!lights) return;
-    lights.textContent = strings.lights[on ? 1 : 0];
-    lights.setAttribute('aria-pressed', String(on));
+    for (const b of lights) say(b, strings.lights[on ? 1 : 0], on);
   };
 
+  const steps = $$('[data-step]');
+  /** There is nothing before the first slide and nothing after the last, and the remote control says so. */
+  const ends = (i: number): void => {
+    for (const b of steps) {
+      const over = i === (Number(b.dataset['step']) > 0 ? slots.length - 1 : 0);
+      if (over) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+    }
+  };
+  let sync = (): void => undefined;
   const attach = (): void => {
-    let known = scene()?.index ?? 0;
+    let known = current();
+    let within = false;
     // Scroll events come at most once a frame, so there is nothing to throttle.
     const read = (): void => {
       const e = scene();
-      if (!e) return;
       const i = current();
       const from = tops[i] ?? 0;
       const share = (scrollY + tall / 2 - from) / Math.max(1, (tops[i + 1] ?? from) - from);
+      place = [i, share];
+      if (i !== known) ends(i);
+      if (!e) {
+        // The projector is still being carried in: the words and the photographs do without it.
+        if (i !== known) {
+          root.classList.add('moved');
+          show(i);
+        }
+        known = i;
+        return;
+      }
       e.progress = Math.min(1, Math.max(0, share));
       if (i !== known) {
         known = i;
@@ -72,25 +146,36 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
         e.go(i);
         label();
       }
-      // The first third of a deep slide is the room, the last third is the place itself.
-      const deep = slots[i]?.dataset['deep'] !== undefined;
-      e.wish = deep ? Math.min(1, Math.max(0, (share - 0.3) / 0.4)) : 0;
+      // The first part of a deep slide is the room, the rest is the place. Half way through a wall is nowhere
+      // to stop, so that step is taken whole, and taken back a little later than it was made.
+      within = slots[i]?.dataset['deep'] !== undefined && share > (within ? 0.34 : 0.42);
+      e.wish = within ? Math.min(1, 0.6 + Math.max(0, share - 0.34)) : 0;
     };
     addEventListener('scroll', read, { passive: true });
+    ends(known);
     read();
+    sync = () => {
+      measure();
+      known = scene()?.index ?? current();
+      if (!scene()) show(known);
+      read();
+      label();
+      scene()?.wipe(Number($<HTMLInputElement>('#wipe')?.value ?? 50) / 100);
+    };
     onLanguage(label);
     addEventListener('lamp', label);
 
     // Tab walks through every slide, seen or not: bring the slide along.
     for (const [i, s] of slots.entries())
       s.addEventListener('focusin', () => {
-        if (i !== current()) to(i, true);
+        if (i !== current()) to(i);
       });
-    lights?.addEventListener('click', () => {
-      const e = scene();
-      e?.lights(!e.lightsOn);
-      label();
-    });
+    for (const b of lights)
+      b.addEventListener('click', () => {
+        const e = scene();
+        e?.lights(!e.lightsOn);
+        label();
+      });
     for (const b of $$('[data-step]'))
       b.addEventListener('click', () =>
         to(Math.min(slots.length - 1, Math.max(0, current() + Number(b.dataset['step'])))),
@@ -98,7 +183,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     addEventListener('keydown', (k) => {
       if (k.metaKey || k.ctrlKey || k.altKey || $('dialog[open]')) return;
       if ((k.target as Element).closest('input, select, textarea')) return;
-      if (k.key === 'Escape' && root.classList.contains('in')) return to(current(), true);
+      if (k.key === 'Escape' && root.classList.contains('in')) return to(current());
       const step = k.key === 'ArrowRight' ? 1 : k.key === 'ArrowLeft' ? -1 : 0;
       if (!step) return;
       k.preventDefault();
@@ -109,12 +194,17 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
         const i = indexOf(a.hash.slice(1));
         if (i < 0) return;
         c.preventDefault();
-        to(i, true);
+        to(i);
         slots[i]?.querySelector<HTMLElement>('h1, h2')?.focus();
       });
 
-    for (const b of $$('[data-enter]')) b.addEventListener('click', () => into(current()));
-    for (const b of $$('[data-leave]')) b.addEventListener('click', () => to(current(), true));
+    for (const b of $$('[data-enter]'))
+      b.addEventListener('click', () => {
+        // It stays down until we are on the other side.
+        b.setAttribute('aria-busy', 'true');
+        into(current());
+      });
+    for (const b of $$('[data-leave]')) b.addEventListener('click', () => to(current()));
 
     const wipe = $<HTMLInputElement>('#wipe');
     const clean = (): void => {
@@ -128,15 +218,15 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     hand(scene, machine, () => into(current()));
   };
   show(current());
-  return { current, show, attach, to };
+  return { current, show, attach, sync: () => sync(), to };
 }
 
 /** The pointer is a hand in the beam. A press on empty air folds it into the next animal, a press on the picture goes in. */
 function hand(scene: () => Evening | null, machine: Machine, into: () => void): void {
   const root = document.documentElement;
   const at = (e: MouseEvent): [number, number] => [
-    (e.clientX / innerWidth) * 2 - 1,
-    1 - (e.clientY / innerHeight) * 2,
+    (e.clientX / frame.w) * 2 - 1,
+    1 - (e.clientY / frame.h) * 2,
   ];
   const busy = (e: Event): boolean =>
     root.classList.contains('in') ||

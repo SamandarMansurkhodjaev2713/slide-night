@@ -5,6 +5,11 @@ import { type Page, render } from './src/pages/render';
 
 const PAGES: Record<string, Page> = { index: 'home', order: 'order', 404: 'lost' };
 
+/** Known where the site is published from: a wrong address may be any number of folders deep. */
+const published = process.env['GITHUB_WORKFLOW'] === 'pages';
+const [owner, repo] = (published ? (process.env['GITHUB_REPOSITORY'] ?? '') : '').split('/');
+const SITE = owner && repo ? `https://${owner.toLowerCase()}.github.io/${repo}/` : '/';
+
 /** Both languages are written into the HTML at build time, so the words are there before any script. */
 const pages = (): Plugin => ({
   name: 'slide-night-pages',
@@ -12,7 +17,7 @@ const pages = (): Plugin => ({
     order: 'pre',
     handler(html, { path }) {
       const page = PAGES[path.split('/').pop()?.replace('.html', '') || 'index'];
-      return page ? render(html, path.includes('/ru/') ? ru : en, page) : html;
+      return page ? render(html, path.includes('/ru/') ? ru : en, page, SITE) : html;
     },
   },
 });

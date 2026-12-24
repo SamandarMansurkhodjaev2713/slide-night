@@ -86,7 +86,7 @@ const EXTRA: Record<string, string[]> = {
 export const SPILL = /* glsl */ `
 vec3 spill(vec3 P, vec3 N) {
   vec3 L = vec3(.2275, .925, 1.2) - P; float d = dot(L, L);
-  return uLeak * .0035 / (d + .0012) * max(dot(N, L) / sqrt(d) * .8 + .2, 0.) * smoothstep(.16, .0, d);
+  return uLeak * .0035 / (d + .0012) * max(dot(N, L) / sqrt(d + 1e-6) * .8 + .2, 0.) * smoothstep(.16, .0, d);
 }`;
 
 const VERTEX = /* glsl */ `
@@ -170,9 +170,9 @@ void main() {
   vec3 S = normalize(vec3(uRect.xy, uWall) - vP);
   float lean = clamp(1. + (dot(N, S) - dot(G, S)) * 1.6, .2, 2.2);
   vec3 screen = uZone[0] * a.r + uZone[1] * a.g + uZone[2] * a.b + uZone[3] * b.r + uZone[4] * b.g + uZone[5] * b.b;
-  vec3 E = screen * lean + uLamp * c.r + uMoon * c.g + uLeak * c.b;
+  vec3 E = screen * lean + uLamp * c.r + uMoon * c.g + uLeak * c.b * mix(teeth(vP), 1., uShutter);
   vec3 F0 = mix(vec3(uSpec), albedo, uMetal);
-  float nv = max(dot(N, V), 0.);
+  float nv = clamp(dot(N, V), 0., 1.);
   vec3 F = F0 + (max(vec3(1. - rough), F0) - F0) * pow(1. - nv, 5.);
   // Where the bake says the screen is hidden, its reflection is hidden too.
   float sum = a.r + a.g + a.b + b.r + b.g + b.b;

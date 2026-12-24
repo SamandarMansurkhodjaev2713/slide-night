@@ -1,13 +1,12 @@
 import { CanvasTexture, Texture } from 'three';
+import { bring } from './bring';
 
 /**
  * A picture that was unpacked off the main thread, so that carrying it into the graphics card costs a
  * moment and not a dropped frame. `flip` is for ordinary pictures, which are stored top row first.
  */
 export async function picture(url: string, flip = true): Promise<Texture> {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`${url} ${answer.status}`);
-  const film = await answer.blob();
+  const film = await (await bring(url)).blob();
   try {
     const map = await createImageBitmap(film, {
       imageOrientation: flip ? 'flipY' : 'from-image',

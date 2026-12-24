@@ -13,7 +13,7 @@ The company, prices and terms are invented, and the order form sends nothing any
 ```sh
 npm ci
 npx playwright install chromium webkit
-npm run dev       # http://localhost:5173
+npm run dev       # http://localhost:5107
 npm run check     # types, lint, formatting, build, browser tests
 ```
 
@@ -28,7 +28,8 @@ Node 22 or newer. The Blender scene needs Git LFS.
 - Open the magazine and run along the fan.
 - Change the language and watch the slide.
 - Stay with slide 7 for a while.
-- Turn the sound on: fan, cam, cardboard on steel, all synthesised.
+- Turn the sound on and step inside again: water under the jetty, birds over the washing, a stove behind the window. All of it is synthesised, nothing is louder than -9 dB, and the page remembers the choice.
+- Write the label on the order page, then come back: the evening is yours now, and the first slide says so.
 
 ## Structure
 
@@ -38,11 +39,11 @@ Node 22 or newer. The Blender scene needs Git LFS.
 | `src/gl`                   | The room, the drum, the beam, the gate, the camera, depth of field and grain                                                                |
 | `src/motion`               | The mechanism: cam, shutter, ratchet, fall, focus                                                                                           |
 | `src/ui`, `src/state`      | The words, the magazine, the language, the form, the price                                                                                  |
-| `src/audio`                | The projector, synthesised                                                                                                                  |
+| `src/audio`                | The projector and the three places, synthesised                                                                                             |
 | `art`                      | Blender script and scene, light baking, slides, still photographs                                                                           |
 | `docs`                     | [Direction](docs/DIRECTION.md), [motion](docs/MOTION.md), [critique](docs/CRITIQUE.md), [performance and video memory](docs/PERFORMANCE.md) |
 
-Without WebGL or without JavaScript the same page is an article with photographs of the same twelve moments. With reduced motion the slides cross in the dark and nothing else moves.
+Until the projector is ready a photograph of the same frame hangs in its place and the page already works; `art/stills.mjs` takes them. Without WebGL or without JavaScript the page is an article with the same photographs. With reduced motion the slides cross in the dark and nothing else moves.
 
 ## Frames
 

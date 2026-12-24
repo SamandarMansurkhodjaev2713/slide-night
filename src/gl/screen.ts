@@ -81,7 +81,8 @@ void main() {
   weave *= 1. + .022 * sin(s0.y * 17. + 1.6 * noise(vP.xy * 2.1)) * (.4 + .6 * side) - .05 * smoothstep(.86, 1., side) + .02 * noise(vP.xy * vec2(3., 9.));
   c *= g * hot * weave * uWarm * hand(vT, soft) * uShutter * uGain;
   // Stray light: matte white cloth is never quite black, even between slides.
-  vec3 stray = uLamp * .62 + uMoon * .012 + (uZone[1] + uZone[4]) * .012;
+  vec3 stray = uLamp * .2 + uMoon * .012 + (uZone[1] + uZone[4]) * .012;
+  stray += uLeak * (1. - uShutter) * .0024 * teeth(vP);
   frag = vec4(c + stray * weave * .8, 1.);
 }`;
 
@@ -92,8 +93,8 @@ uniform vec3 uTint; uniform float uRough, uSpec;
 in vec2 vT; in vec3 vP; in vec3 vN;
 out vec4 frag;
 void main() {
-  vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float f = pow(1. - max(0., dot(N, V)), 5.);
-  vec3 E = zones(vP, N, 0.) + uLamp * (.35 + .35 * N.y + .2 * N.z) + uMoon * .02 * (1. + N.z);
+  vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float f = pow(1. - clamp(dot(N, V), 0., 1.), 5.);
+  vec3 E = zones(vP, N, 0.) + uLamp * (.16 + .16 * N.y + .1 * N.z) + uMoon * .02 * (1. + N.z);
   frag = vec4(uTint * E + (uSpec + (1. - uSpec) * f * (1. - uRough)) * (E * .8 + mirror(vP, reflect(-V, N), uRough)), 1.);
 }`;
 

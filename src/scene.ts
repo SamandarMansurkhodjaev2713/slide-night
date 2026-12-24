@@ -2,31 +2,34 @@ import { CanvasTexture, SRGBColorSpace, type Texture, TextureLoader } from 'thre
 import type { Machine } from './audio/machine';
 import type { Quality } from './gl/post';
 import type { ShotName } from './gl/shots';
-import type { Source } from './gl/slides';
-import { drawCard } from './gl/slides';
+import { drawCard, film, type Slide, small, type Source } from './gl/slides';
 import { Stage } from './gl/stage';
 import type { Label } from './gl/tray';
 import { Cycle } from './motion/cycle';
 import { DECK, indexOf, type Station } from './state/deck';
-import type { Strings } from './ui/dom';
+import { frame, type Strings } from './ui/dom';
 
 export interface Options {
   canvas: HTMLCanvasElement;
   strings: Strings;
   machine: Machine;
   still: boolean;
-  start: number;
   price: string;
-  /** The long opening ends on the first frame of the page; seen once a visit. */
-  long: boolean;
-  /** Called in the dark, when the slide and the camera change. */
-  onSwap: (index: number) => void;
+  /** Whoever has a label with a name on it: the evening is theirs, and the first slide says so. */
+  guest: string;
+  /** What this machine could afford on the page before, 0.5..1. */
+  sharp: number;
+  /** The old slide is out and it is dark: its words go with it. */
+  onLift: () => void;
+  /** The next one is falling into the light. */
+  onDrop: (index: number) => void;
   /** The picture has stopped being a picture, or has become one again. */
   onDepth: (inside: boolean) => void;
 }
 
 const BIG: Quality = { ratio: 1.5, samples: 2, taps: 28, steps: 22, motes: 1100, shells: 24 };
 const SMALL: Quality = { ratio: 1.75, samples: 2, taps: 14, steps: 14, motes: 420, shells: 14 };
+const FILMS = DECK.flatMap((s) => ('film' in s.slide ? [s.slide.film] : []));
 const YOURS = indexOf('yours');
 const PRICE = indexOf('price');
 const CAT = indexOf('cat');
@@ -56,17 +59,17 @@ export class Evening {
   private late = 0;
   private checked = 0;
   private frames = 0;
-  /** Seconds since the switch was pressed, and how long the opening lasts. */
-  private opening = 0;
-  private readonly length: number;
-  private haste = 1;
-  private inTheDark: (() => void) | null = null;
-  private fanned = false;
+  private begun = 0;
+  /** The words are half way over; the slide waits for them. */
+  private turning: Promise<void> | null = null;
+  /** Which request for a slide is the latest: the ones before it are not put up any more. */
+  private asked = 0;
   private walked = false;
   private burning = false;
   /** The last slide is up and nobody has found the switch yet. */
   private dusk = false;
   private finder = 0;
+  private words = 0;
   private shown = -1;
   private dead = false;
   private deep = false;
@@ -76,18 +79,19 @@ export class Evening {
     private readonly o: Options,
   ) {
     this.price = o.price;
-    this.length = o.still ? 0 : o.long ? 2.4 : 0.48;
     this.cycle = new Cycle(
       (i) => this.swap(i),
       (what) => o.machine.play(what),
+      () => this.say(),
       o.still,
     );
     stage.still = o.still;
+    stage.sharp = o.sharp;
     stage.footfall = (ground) => o.machine.play(ground);
   }
 
   static async open(o: Options): Promise<Evening> {
-    const small =
+    const phone =
       Math.min(innerWidth, innerHeight) < 700 && matchMedia('(pointer: coarse)').matches;
     await Promise.all([
       document.fonts.load('700 30px Overpass', 'aбя'),
@@ -96,13 +100,21 @@ export class Evening {
     const stage = await Stage.create(
       o.canvas,
       o.strings.root,
-      small ? SMALL : BIG,
-      small,
+      phone ? SMALL : BIG,
+      phone,
       captions(o.strings),
     );
     const evening = new Evening(stage, o);
     evening.resize();
+    await Promise.all(FILMS.map((f) => film(small(`${o.strings.root}slides/${f}.webp`))));
     await stage.warm(evening.cycle);
+    // Not every browser admits that it has no graphics card. Three frames tell.
+    let cost = stage.cost(evening.cycle);
+    for (let i = 0; i < 2 && cost > 400; i++) cost = Math.min(cost, stage.cost(evening.cycle));
+    if (cost > 400) {
+      stage.dispose();
+      throw new Error(`a frame takes ${Math.round(cost)} ms`);
+    }
     return evening;
   }
 
@@ -124,7 +136,7 @@ export class Evening {
       };
     }
     const text = {
-      title: 'Slide Night',
+      title: this.o.guest ? `Slide Night|${this.o.guest}` : 'Slide Night',
       yours: this.o.strings.card,
       price: this.price,
       ask: '?',
@@ -157,14 +169,24 @@ export class Evening {
   }
 
   private async swap(i: number): Promise<void> {
-    this.inTheDark?.();
-    this.inTheDark = null;
-    this.o.onSwap(i);
-    if (i !== this.shown) this.sit(i);
+    await this.turning;
+    this.turning = null;
+    if (i !== this.shown) {
+      if (this.shown >= 0) this.o.onLift();
+      // On a slow line the words do not wait for the picture.
+      clearTimeout(this.words);
+      this.words = window.setTimeout(() => this.say(), 640);
+      this.sit(i);
+    }
     this.shown = i;
     this.stage.bulb = this.bulb(i);
     this.stage.hand.leave();
     await this.load(i);
+  }
+
+  private say(): void {
+    clearTimeout(this.words);
+    this.o.onDrop(this.cycle.index);
   }
 
   /** Tonight's picture is looked at in the dark first. Then somebody gets up and finds the switch. */
@@ -188,11 +210,28 @@ export class Evening {
     const here: Station = DECK[i] ?? DECK[0];
     this.stage.cut(this.override?.shot ?? (here.id as ShotName));
     this.stage.enter(this.override ? '' : here.id, here.focal ?? 0.5);
-    const slide = await this.stage.slides.get(source);
-    if (i !== this.cycle.index) return;
-    this.stage.show(slide);
+    const turn = ++this.asked;
+    const whole = this.stage.slides.get(source);
     const near = [i - 1, i + 1].filter((k) => DECK[k]).map((k) => this.source(k));
-    this.stage.slides.keep([source, ...near]);
+    const settle = (slide: Slide): void => {
+      if (turn !== this.asked) return;
+      this.stage.show(slide);
+      this.stage.slides.keep([source, ...near]);
+    };
+    const soon = await Promise.race([whole, new Promise<null>((ok) => setTimeout(ok, 90, null))]);
+    const rough = soon ? null : await this.stage.slides.rough(source);
+    if (rough) {
+      // The film is still in the post. Its small copy goes up at once, and the lens is let go when the film is here.
+      if (turn !== this.asked) return;
+      this.stage.show(rough);
+      this.cycle.soft = 0.42;
+      const sharpen = (): void => {
+        if (turn === this.asked) this.cycle.soft = 0;
+        this.wake(900);
+      };
+      whole.then(settle).then(sharpen, sharpen);
+    } else settle(soon ?? (await whole));
+    if (turn !== this.asked) return;
     if (i === CAT && !this.walked) {
       this.walked = true;
       setTimeout(() => {
@@ -202,16 +241,13 @@ export class Evening {
       }, 2600);
     }
     // The next one waits its turn in memory, but only once this one is up.
-    setTimeout(
-      () => {
-        near.forEach((s) => void this.stage.slides.get(s).catch(() => undefined));
-        if (i !== this.cycle.index || this.override) return;
-        const doors = [i, i + 1, i - 1].flatMap((k) => DECK[k]?.id ?? []);
-        this.stage.forget(doors);
-        for (const id of doors) void this.stage.fetch(id);
-      },
-      this.opening < this.length ? 3000 : 700,
-    );
+    setTimeout(() => {
+      near.forEach((s) => void this.stage.slides.get(s).catch(() => undefined));
+      if (i !== this.cycle.index || this.override) return;
+      const doors = [i, i + 1, i - 1].flatMap((k) => DECK[k]?.id ?? []);
+      this.stage.forget(doors);
+      for (const id of doors) void this.stage.fetch(id);
+    }, 700);
   }
 
   /** Tonight's picture, with the time in its corner. */
@@ -239,22 +275,21 @@ export class Evening {
     return (this.lit ?? (i === LIGHTS && !this.dusk)) ? 1 : 0;
   }
 
-  /** Put the first slide in and switch the lamp on. */
-  async begin(): Promise<void> {
-    this.cycle.start(this.o.start);
-    await this.swap(this.o.start);
-    if (this.length > 1) this.stage.arrive = 0;
-    this.o.machine.play('switch');
+  /** A photograph of this very moment is already on the page. It comes alive, and a hand touches the lens. */
+  async begin(start: number): Promise<void> {
+    this.stage.lamp = 1;
+    this.cycle.start(start);
+    await this.swap(start);
+    if (!this.o.still) this.cycle.hold(0.35);
+    this.begun = this.checked = performance.now();
     this.wake(4500);
   }
 
-  /** Whoever cannot wait gets the first frame at once. */
-  hurry(): void {
-    this.haste = 14;
-  }
-
-  /** The slide is taken out and put back the other way round; the words change while it is out. */
-  turnOver(apply: () => void): void {
+  /**
+   * The slide is taken out and put back the other way round. `edge` comes when the words stand edge on and
+   * cannot be read: that is the moment they change.
+   */
+  turnOver(apply: () => void, edge: Promise<unknown> = Promise.resolve()): void {
     let done = false;
     const once = (): void => {
       if (done) return;
@@ -262,11 +297,10 @@ export class Evening {
       apply();
       this.stage.relabel(captions(this.o.strings));
     };
-    this.inTheDark = once;
-    this.hurry();
-    this.cycle.turnOver();
     // A hidden or struggling page must still change its language.
-    setTimeout(once, 900);
+    const late = new Promise((ok) => setTimeout(ok, 700));
+    this.turning = Promise.race([edge, late]).then(once, once);
+    this.cycle.turnOver();
     this.wake(3500);
   }
 
@@ -350,39 +384,47 @@ export class Evening {
   openMenu(open: boolean): void {
     this.stage.open = open;
     if (!open) this.stage.tray.picked = -1;
-    if (open) this.hurry();
     this.wake(1600);
   }
 
-  /** Small copies of all twelve, so the fan has something to show. Fetched when the page has nothing better to do. */
+  /** Small copies of all twelve, so the fan has something to show. */
   async thumbs(): Promise<void> {
-    if (this.fanned) return;
-    this.fanned = true;
     const loader = new TextureLoader();
     for (const [i, s] of DECK.entries()) {
       const source = this.source(i);
       let t: Texture;
       if ('film' in s.slide)
-        t = await loader.loadAsync(`${this.o.strings.root}slides/small/${s.slide.film}.webp`);
+        t = await loader.loadAsync(small(`${this.o.strings.root}slides/${s.slide.film}.webp`));
       else if ('card' in source) {
-        const big = drawCard(source.card, source.text, false);
-        const small = document.createElement('canvas');
-        [small.width, small.height] = [192, 128];
-        small.getContext('2d')?.drawImage(big, 0, 0, 192, 128);
-        t = new CanvasTexture(small);
+        t = new CanvasTexture(drawCard(source.card, source.text, false, 1 / 8));
       } else if ('picture' in source) {
-        const small = document.createElement('canvas');
-        [small.width, small.height] = [192, 128];
+        const c = document.createElement('canvas');
+        [c.width, c.height] = [192, 128];
         const { width: w, height: h } = source.picture;
         const k = Math.max(192 / w, 128 / h);
-        small
-          .getContext('2d')
-          ?.drawImage(source.picture, 96 - (w * k) / 2, 64 - (h * k) / 2, w * k, h * k);
-        t = new CanvasTexture(small);
+        c.getContext('2d')?.drawImage(
+          source.picture,
+          96 - (w * k) / 2,
+          64 - (h * k) / 2,
+          w * k,
+          h * k,
+        );
+        t = new CanvasTexture(c);
       } else continue;
       t.colorSpace = SRGBColorSpace;
       this.stage.thumb(i, t);
-      await new Promise((ok) => setTimeout(ok, 40));
+      await new Promise((ok) => setTimeout(ok, 0));
+    }
+  }
+
+  /** The films themselves, the next one first: nobody should ever wait for the post. */
+  async films(): Promise<void> {
+    const here = this.cycle.index;
+    const order = [...DECK.keys()].sort((a, b) => ((a - here + 12) % 12) - ((b - here + 12) % 12));
+    for (const i of order) {
+      const source = this.source(i);
+      if ('url' in source) await film(source.url).catch(() => undefined);
+      if (this.dead) return;
     }
   }
 
@@ -411,7 +453,11 @@ export class Evening {
   }
 
   resize(): void {
-    const turned = this.stage.resize(innerWidth, innerHeight);
+    const { w, h } = frame;
+    // Whoever takes the photographs for the waiting page asks for a little more than the window shows.
+    this.stage.margin = Number(document.documentElement.dataset['margin'] ?? 1);
+    if (w === this.stage.width && h === this.stage.height) return;
+    const turned = this.stage.resize(w, h);
     if (turned) this.tonight = null;
     if (turned && this.last) void this.load(this.cycle.index);
     this.wake(500);
@@ -435,8 +481,7 @@ export class Evening {
 
   private readonly tick = (now: number): void => {
     this.raf = 0;
-    const waiting = this.opening < this.length;
-    const busy = now < this.busyUntil || !this.cycle.resting || waiting || this.stage.moving;
+    const busy = now < this.busyUntil || !this.cycle.resting || this.stage.moving;
     if (this.o.still && !busy) return;
     this.raf = requestAnimationFrame(this.tick);
     // At rest only dust moves: twenty-four pictures a second are enough for dust.
@@ -448,7 +493,6 @@ export class Evening {
     if (this.burning && !this.o.still)
       this.stage.burn = Math.min(0.72, this.stage.burn + dt * (0.035 + this.stage.burn * 0.12));
     this.cycle.update(dt);
-    if (waiting) this.unlock(dt);
     this.stage.frame(dt, this.cycle);
     const inside = this.stage.inside;
     this.o.machine.place(
@@ -461,32 +505,29 @@ export class Evening {
     }
   };
 
-  /** Click, the filament warms, a patch of colour on the wall, somebody's fingers on the lens. */
-  private unlock(dt: number): void {
-    this.opening = Math.min(this.length, this.opening + dt * this.haste);
-    const long = this.length > 1;
-    const t = this.opening;
-    const heat = Math.min(1, Math.max(0, (t - (long ? 0.14 : 0)) / (long ? 1.05 : 0.3)));
-    // One flicker while the current settles.
-    this.stage.lamp = heat >= 1 ? 1 : heat ** 1.7 * (heat > 0.3 && heat < 0.38 ? 0.45 : 1);
-    this.stage.arrive = long ? Math.min(1, Math.max(0, (t - 0.25) / 2.1)) : 1;
-    const k = Math.min(1, Math.max(0, long ? (t - 0.45) / 1.6 : t / this.length));
-    // Turned too far, turned back, a little too far again, there.
-    this.cycle.hold((long ? 4 : 0.8) * (1 - k) ** 2 * Math.cos(k * k * 7.5));
-  }
-
-  /** Every two working seconds: if the slower frames were too slow, draw a little less sharp from now on. */
+  /**
+   * If the slower frames were too slow, draw a little less sharp from now on. On a machine nobody has met yet
+   * the question is asked twice a second at first, and the answer is bolder.
+   */
   private measure(gap: number, now: number): void {
     if (gap > 200) return;
     this.frames++;
     if (gap > 21) this.late++;
-    if (now - this.checked < 2000) return;
+    const early = now - this.begun < 4000;
+    if (now - this.checked < (early ? 500 : 2000)) return;
     const share = this.late / this.frames;
     const { stage } = this;
-    if (share > 0.12) stage.sharp = Math.max(0.6, stage.sharp * 0.88);
-    else if (share < 0.01 && stage.sharp < 1) stage.sharp = Math.min(1, stage.sharp * 1.05);
+    if (share > 0.12)
+      stage.sharp = Math.max(0.5, stage.sharp * (early && share > 0.4 ? 0.74 : 0.88));
+    else if (!early && share < 0.01 && stage.sharp < 1)
+      stage.sharp = Math.min(1, stage.sharp * 1.05);
     this.checked = now;
     this.frames = this.late = 0;
+  }
+
+  /** Kept for the next page of the same visit. */
+  get sharp(): number {
+    return this.stage.sharp;
   }
 
   get memory() {

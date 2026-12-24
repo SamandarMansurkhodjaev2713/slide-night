@@ -37,7 +37,6 @@ type Names =
   | 'menu'
   | 'order'
   | 'lost'
-  | 'intro'
   | 'exit';
 
 export const WIDE: Record<Names, Shot> = {
@@ -180,16 +179,6 @@ export const WIDE: Record<Names, Shot> = {
     focal: 3.4,
     aperture: 0.01,
     push: [0, 0, -0.1],
-  },
-  // The first thing anyone sees of the evening: the vents, a hand's width away.
-  intro: {
-    eye: [-0.06, 0.93, 1.5],
-    at: [0.3, 0.868, 1.12],
-    fov: 34,
-    shift: [0.0, 0],
-    focal: 0.44,
-    aperture: 0.008,
-    push: [0, 0, 0],
   },
   // Out of the gate and up past the drum.
   exit: {
@@ -341,16 +330,6 @@ export const TALL: Record<Names, Shot> = {
     focal: 2.75,
     aperture: 0.008,
     push: [0, 0, -0.05],
-  },
-  // The first thing anyone sees of the evening: the vents, a hand's width away.
-  intro: {
-    eye: [-0.1, 0.95, 1.56],
-    at: [0.28, 0.85, 1.12],
-    fov: 46,
-    shift: [0.0, 0],
-    focal: 0.44,
-    aperture: 0.008,
-    push: [0, 0, 0],
   },
   // Out of the gate and up past the drum.
   exit: {

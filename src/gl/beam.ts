@@ -84,7 +84,7 @@ void main() { float r = length(gl_PointCoord - .5) * 2.; frag = vec4(vC * mix(ex
 
 const LENS_FRAGMENT = /* glsl */ `
 ${LIGHT}
-uniform float uShutter; in vec3 vP; out vec4 frag;
+in vec3 vP; out vec4 frag;
 void main() {
   vec3 V = normalize(cameraPosition - uLens), B = normalize(vec3(uRect.xy, uWall) - uLens);
   vec3 q = uLens + V * ((uWall - uLens.z) / min(V.z, -.01)); vec2 uv = (q.xy - uRect.xy) / uRect.zw * .5 + .5;

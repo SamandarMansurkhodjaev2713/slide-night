@@ -19,6 +19,8 @@ export class Light {
     uHandOn: { value: 0 },
     uDrop: { value: 0 },
     uShutter: { value: 0 },
+    /** Where the drum stands, in teeth: with the shutter closed its shadow crosses the room. */
+    uTeeth: { value: 0 },
   };
 
   /** One shared slot, typed at the call site. */

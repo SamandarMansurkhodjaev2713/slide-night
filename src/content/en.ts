@@ -143,7 +143,7 @@ export const en = {
   order: {
     h: 'Send me a box',
     lead: 'We post you an empty one. You fill it.',
-    demo: 'This is a demo. No box will come and nothing you type leaves this page.',
+    demo: 'This is a demo. No box will come and nothing you type leaves this browser.',
     name: 'Name',
     email: 'Email',
     address: 'Address',
@@ -163,6 +163,14 @@ export const en = {
     doneDemo: 'It was a demo, so please don’t wait by the door.',
     edit: 'Change it',
     home: 'Back to the slides',
+  },
+  /** What the page says to somebody whose label is already written. */
+  label: {
+    lead: '{name}, your label is written. There is room in the box for {n}.',
+    button: 'See the label',
+    menu: 'Your label',
+    h: 'That was the last one. For now',
+    p: 'It was taken tonight, in this room. The next evening is yours.',
   },
   lost: {
     h: 'This one got too hot',

@@ -1,7 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const port = Number(process.env['PORT'] ?? 5207);
-const metal = { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] };
+const metal =
+  process.platform === 'darwin'
+    ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }
+    : {};
 
 export default defineConfig({
   testDir: 'tests',

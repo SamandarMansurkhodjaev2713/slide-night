@@ -1,6 +1,6 @@
 import type { Evening } from '../scene';
 import { remember } from '../state/store';
-import { $, calm, onLanguage, read, retell, strings } from './dom';
+import { $, $$, calm, onLanguage, read, retell, strings } from './dom';
 
 const WORDS = [
   'aria-label',
@@ -28,7 +28,10 @@ function retype(mine: Element, theirs: Element): void {
     const word = theirs.getAttribute(name);
     if (word === null || word === mine.getAttribute(name)) continue;
     // A photo the visitor has put in is nobody's translation.
-    if (name === 'src' && mine.getAttribute('src')?.startsWith('data:')) continue;
+    if (mine.getAttribute(name)?.startsWith('data:')) {
+      (mine as HTMLElement).dataset['was'] = word;
+      continue;
+    }
     mine.setAttribute(name, word);
   }
   const [a, b] = [[...mine.childNodes].filter(said), [...theirs.childNodes].filter(said)];
@@ -53,6 +56,8 @@ export function language(scene: () => Evening | null): void {
   voice.setAttribute('role', 'status');
   document.body.append(voice);
   let here = location.pathname;
+  // The address will change under the page, and the tab must still find its icon.
+  for (const l of $$<HTMLLinkElement>('link[rel="icon"]')) l.setAttribute('href', l.href);
 
   const fetchPage = (path: string): Promise<Document> => {
     const known = pages.get(path);
@@ -81,6 +86,8 @@ export function language(scene: () => Evening | null): void {
       if (other && other.tagName === child[1].tagName) retype(child[1], other);
     }
     document.title = page.title;
+    const base = $('base', page);
+    if (base) $('base')?.replaceWith(base.cloneNode());
     for (const q of [
       'meta[name="description"]',
       'meta[property="og:title"]',
@@ -96,7 +103,7 @@ export function language(scene: () => Evening | null): void {
     voice.textContent = strings.told;
   };
 
-  /** The words leave with the slide, turn over in the dark and drop back with it. */
+  /** The words turn over together with the slide. */
   const turn = (page: Document): void => {
     const words = $('.slot.on > .say, .gone .say, .label');
     const e = scene();
@@ -105,34 +112,24 @@ export function language(scene: () => Evening | null): void {
       else apply(page);
       return;
     }
-    const up = { transform: 'perspective(900px) translateY(-34px) rotateY(0deg)' };
+    // One turn, the same one the slide makes: a quarter away from the reader, a quarter back with the other face.
+    const at = (deg: number): Keyframe => ({ transform: `perspective(1100px) rotateY(${deg}deg)` });
     words.classList.add('over');
-    words
-      .animate(
-        [
-          { transform: 'perspective(900px) translateY(0) rotateY(0deg)', easing: 'ease-in-out' },
-          { ...up, offset: 0.48, easing: 'ease-in' },
-          { transform: 'perspective(900px) translateY(-34px) rotateY(90deg)' },
-        ],
-        { duration: 290, fill: 'forwards' },
-      )
-      .finished.then((out) => {
-        words.animate(
-          [
-            {
-              transform: 'perspective(900px) translateY(-34px) rotateY(-90deg)',
-              easing: 'ease-out',
-            },
-            { ...up, offset: 0.57, easing: 'cubic-bezier(.5,0,1,.5)' },
-            { transform: 'perspective(900px) translateY(0) rotateY(0deg)' },
-          ],
-          { duration: 262 },
-        );
-        out.cancel();
-        setTimeout(() => words.classList.remove('over'), 262);
-      })
-      .catch(() => undefined);
-    e.turnOver(() => apply(page));
+    const away = words.animate([at(0), at(90)], {
+      duration: 210,
+      easing: 'cubic-bezier(.5,0,.9,.6)',
+      fill: 'forwards',
+    });
+    e.turnOver(() => {
+      apply(page);
+      away.cancel();
+      const back = words.animate([at(-90), at(0)], {
+        duration: 300,
+        easing: 'cubic-bezier(.15,.6,.3,1)',
+      });
+      const rest = (): void => words.classList.remove('over');
+      back.finished.then(rest, rest);
+    }, away.finished);
   };
 
   const go = async (address: string, push: boolean): Promise<void> => {

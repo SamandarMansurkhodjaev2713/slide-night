@@ -12,14 +12,15 @@ const open = (src: string): Promise<HTMLImageElement> =>
   });
 
 /** The visitor's own slide. It is read, straightened and shown here; nothing is sent anywhere. */
-export function yours(scene: () => Evening | null, t: Strings): void {
+export function yours(scene: () => Evening | null, t: Strings): () => HTMLCanvasElement | null {
   const input = $<HTMLInputElement>('#photo');
   const error = $('#photo-error');
   const button = $('label[for="photo"] span');
   const title = $('.say-yours h2');
   const slot = $('#yours');
-  if (!input || !error || !button || !title || !slot) return;
   let photo: HTMLCanvasElement | null = null;
+  const own = (): HTMLCanvasElement | null => photo;
+  if (!input || !error || !button || !title || !slot) return own;
 
   const name = (): void => {
     title.textContent = (photo ? title.dataset['full'] : title.dataset['empty']) ?? '';
@@ -30,10 +31,18 @@ export function yours(scene: () => Evening | null, t: Strings): void {
     for (const g of $$('.gate[data-state]')) g.hidden = (g.dataset['state'] === 'full') !== !!photo;
     name();
     scene()?.setPhoto(photo);
-    const flat = $<HTMLImageElement>('.still img', slot);
-    if (flat && photo) {
-      flat.closest('picture')?.querySelector('source')?.remove();
-      flat.src = photo.toDataURL('image/jpeg', 0.85);
+    if (scene()) return;
+    // The page without a projector shows it as a photograph, and the old one comes back afterwards.
+    const film = photo?.toDataURL('image/jpeg', 0.85);
+    for (const [q, name] of [
+      ['.still img', 'src'],
+      ['.still source', 'srcset'],
+    ] as const) {
+      const at = $(q, slot);
+      if (!at) continue;
+      at.dataset['was'] ??= at.getAttribute(name) ?? '';
+      at.setAttribute(name, film ?? at.dataset['was']);
+      if (!film) delete at.dataset['was'];
     }
   };
   const keep = (): void => {
@@ -92,7 +101,7 @@ export function yours(scene: () => Evening | null, t: Strings): void {
   });
 
   const saved = recall('photo');
-  if (!saved) return;
+  if (!saved) return own;
   open(saved)
     .then((image) => {
       const c = document.createElement('canvas');
@@ -103,4 +112,5 @@ export function yours(scene: () => Evening | null, t: Strings): void {
       show();
     })
     .catch(() => remember('photo', null));
+  return own;
 }

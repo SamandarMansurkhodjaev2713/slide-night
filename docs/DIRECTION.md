@@ -39,7 +39,7 @@ The twelfth slide is this room. It is photographed from the hall in the black be
 
 ## Opening, magazine, language
 
-- **Opening, 2.4 s.** A hand's width from the housing, in the dark. The switch clicks, the lamp shows orange through the slats, a smear of colour lands on the wall, somebody's fingers find the focus while we sit down. The last frame of the opening is the first frame of the page. The words are readable from the start, and any key, touch or wheel ends it. On the second visit of the evening it takes half a second.
+- **Opening.** The room is there from the first paint, as a photograph: the lamp warms, the title is on the wall. As soon as the projector has been carried in, it takes over at the same frame, somebody's fingers touch the lens, and from then on the dust moves. There was a longer opening, from inside the vents. It was good once, and it made everybody wait in the dark.
 - **Magazine.** The twelve slides leave the drum in slot order and stand over the open gate like a hand of cards, lit from behind. Pointing at a name lifts its slide; pointing at a slide marks its name.
 - **Language.** The slide comes out, turns over and goes back in. While it is out the room is dark, and that is when the words change.
 

@@ -1,6 +1,7 @@
 import { count, days, euros, RANGE, slidesWord } from '../state/price';
 import { recall, remember } from '../state/store';
 import { $, $$, onLanguage, type Strings } from './dom';
+import { written } from './label';
 
 export interface Amount {
   readonly value: number;
@@ -9,7 +10,7 @@ export interface Amount {
 
 /** One number, shown wherever the page talks about money. */
 export function price(t: Strings, changed: (price: string) => void): Amount {
-  const saved = Number(recall('count'));
+  const saved = Number(recall('count') ?? written()?.n);
   const valid = saved >= RANGE.min && saved <= RANGE.max && saved % RANGE.step === 0;
   let n: number = valid ? saved : RANGE.start;
   const rule = $<HTMLInputElement>('#count');

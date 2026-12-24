@@ -1,5 +1,8 @@
+import type { Machine } from '../audio/machine';
+import type { Source } from '../gl/slides';
 import type { Evening } from '../scene';
 import { $, calm, onLanguage } from './dom';
+import { write, written } from './label';
 import type { Amount } from './price';
 
 type Field = 'name' | 'email' | 'address';
@@ -9,8 +12,15 @@ const RULES: Record<Field, (v: string) => boolean> = {
   address: (v) => /\d/.test(v) && v.length > 7,
 };
 
+/** The name as it goes up on the wall. */
+export const named = (name: string): Source => ({
+  key: `name-${name}`,
+  card: 'yours',
+  text: name.replaceAll('|', ' ').slice(0, 18),
+});
+
 /** An address label. When it is written, the lights go down and the name goes up on the wall. */
-export function order(scene: () => Evening | null, amount: Amount): void {
+export function order(scene: () => Evening | null, amount: Amount, machine: Machine): void {
   const form = $<HTMLFormElement>('form');
   const done = $('.done');
   const said = $('[data-said]');
@@ -47,6 +57,19 @@ export function order(scene: () => Evening | null, amount: Amount): void {
         .replace('{name}', () => name) + (glass ? ` ${form.dataset['foam'] ?? ''}` : '');
     return name;
   };
+  const put = (sent: boolean): void => {
+    form.hidden = sent;
+    done.hidden = !sent;
+    document.documentElement.classList.toggle('sent', sent);
+  };
+  // Back on another evening: the label is still on the table.
+  const mine = written();
+  const who = input('name');
+  if (mine && who) {
+    who.value = mine.name;
+    tell();
+    put(true);
+  }
   onLanguage(() => {
     if (!done.hidden) tell();
     for (const f of fields) if (input(f)?.getAttribute('aria-invalid') === 'true') check(f);
@@ -57,6 +80,7 @@ export function order(scene: () => Evening | null, amount: Amount): void {
     if (button.getAttribute('aria-busy') === 'true') return;
     const wrong = fields.filter((f) => !check(f));
     if (wrong[0]) {
+      machine.play('jam');
       input(wrong[0])?.focus();
       return;
     }
@@ -66,25 +90,19 @@ export function order(scene: () => Evening | null, amount: Amount): void {
       () => {
         button.removeAttribute('aria-busy');
         face.textContent = face.dataset['idle'] ?? '';
+        machine.play('stamp');
         const name = tell();
-        form.hidden = true;
-        done.hidden = false;
+        write({ name: name.slice(0, 40), n: amount.value });
+        put(true);
         done.focus({ preventScroll: true });
         scrollTo({ top: 0, behavior: 'instant' });
-        document.documentElement.classList.add('sent');
-        scene()?.special(
-          'yours',
-          { key: `name-${name}`, card: 'yours', text: name.slice(0, 18) },
-          false,
-        );
+        scene()?.special('yours', named(name), false);
       },
       calm.matches ? 0 : 900,
     );
   });
   $('[data-edit]')?.addEventListener('click', () => {
-    form.hidden = false;
-    done.hidden = true;
-    document.documentElement.classList.remove('sent');
+    put(false);
     scene()?.special('order', { key: 'white', card: 'white', text: '' }, true);
     input('name')?.focus();
   });

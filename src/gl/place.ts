@@ -14,11 +14,13 @@ import {
   type Texture,
   Vector3,
   type WebGLRenderer,
+  WebGLRenderTarget,
 } from 'three';
 import { picture } from './bitmap';
 import { BEAM, LIGHT } from './glsl';
 import type { Light } from './light';
 import { type PlaceName, PLACES, type Place as Plan } from './places';
+import { bring } from './bring';
 
 /** What art/layers.py writes next to the pictures: how each layer lies in the frame and how far away it is. */
 interface Manifest {
@@ -325,8 +327,8 @@ export class Place {
     const plan = PLACES[name];
     const at = `${root}places/${name}/${upright ? 'tall' : 'wide'}`;
     const [manifest, grids] = await Promise.all([
-      fetch(`${at}/place.json`).then((r) => r.json() as Promise<Manifest>),
-      fetch(`${at}/depth.bin`).then((r) => r.arrayBuffer()),
+      bring(`${at}/place.json`).then((r) => r.json() as Promise<Manifest>),
+      bring(`${at}/depth.bin`).then((r) => r.arrayBuffer()),
     ]);
     const finish = async (t: Texture): Promise<Texture> => {
       t.colorSpace = SRGBColorSpace;
@@ -352,6 +354,24 @@ export class Place {
     return new Place(name, plan, light, manifest, grids, maps, shade, small ? 0.5 : 1, upright);
   }
 
+  /**
+   * Every layer is drawn once where nobody sees it, one at a time while the page has nothing to do. The first
+   * drawing of anything makes the page wait for the graphics card, and nobody should wait on the threshold.
+   */
+  async rehearse(renderer: WebGLRenderer, camera: PerspectiveCamera): Promise<void> {
+    const nook = new WebGLRenderTarget(4, 4);
+    const seen = this.scene.children.map((o) => o.visible);
+    for (const one of this.scene.children) {
+      await breathe();
+      for (const o of this.scene.children) o.visible = o === one;
+      renderer.setRenderTarget(nook);
+      renderer.render(this.scene, camera);
+    }
+    this.scene.children.forEach((o, i) => (o.visible = seen[i] ?? true));
+    renderer.setRenderTarget(null);
+    nook.dispose();
+  }
+
   /** Where the photographer stood, if the wall were the picture. `cut` is the part of the film on the screen. */
   settle(cut: readonly [number, number]): Vector3 {
     const r = this.light.rect();
@@ -373,6 +393,12 @@ export class Place {
         if (p.x * x < 1.004 || p.y * y < 1.004) return false;
       }
     return true;
+  }
+
+  /** Where one comes to rest when the page asks for `k`. */
+  rest(k: number): number {
+    const [from, to] = this.plan.pass ?? [1, 1];
+    return k <= from || k >= to ? k : k - from < to - k ? from : to;
   }
 
   get pace(): number {

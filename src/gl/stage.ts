@@ -76,12 +76,14 @@ export class Stage {
   private readonly wall = new Plane(new Vector3(0, 0, 1), 2.55);
   private readonly view = new View();
   private readonly menu = new Glide();
+  /** How near the drum we are standing: for the fan, and whenever it is wound on by hand. */
+  private readonly near = new Glide();
   private readonly burnt = new Color(1.35, 1.18, 0.92);
   private readonly warmth: [number, number, number] = [1, 1, 1];
   private readonly hit = new Vector3();
   private readonly tip = new Vector2();
-  /** 0 a hand's width from the projector, 1 in the seat. */
-  arrive = 1;
+  /** How much more than the shot is seen, in both directions. */
+  margin = 1;
   /** The drum has been asked to show what is in it. */
   open = false;
   /** A foot comes down on something. */
@@ -238,8 +240,11 @@ export class Stage {
     const { renderer, room, gate, camera, post } = this;
     const frame = () => new Promise((ok) => setTimeout(ok, 0));
     // Programs are kept per output format, so they are built for the target they will be drawn into.
+    renderer.setRenderTarget(null);
+    const last = post.last.compile(renderer);
     renderer.setRenderTarget(post.scene);
     await Promise.all([
+      last,
       renderer.compileAsync(room, camera, room),
       renderer.compileAsync(gate.scene, camera, gate.scene),
       ...post.passes.concat(this.beam.air).map((p) => p.compile(renderer)),
@@ -286,6 +291,14 @@ export class Stage {
     this.captions = [...labels.entries()];
   }
   private captions: [number, Label][] = [];
+
+  get width(): number {
+    return this.size[0];
+  }
+
+  get height(): number {
+    return this.size[1];
+  }
 
   resize(w: number, h: number): boolean {
     const upright = w / h < 0.85;
@@ -345,6 +358,7 @@ export class Stage {
       .then(async (place) => {
         renderer.setRenderTarget(post.scene);
         await renderer.compileAsync(place.scene, camera, room);
+        await place.rehearse(renderer, camera);
         return place;
       })
       .catch((e: unknown) => {
@@ -379,12 +393,13 @@ export class Stage {
 
   /** The gate is a place of its own; the moment the magazine opens we are out of it. */
   private get gated(): boolean {
-    return (this.shot.gate ?? false) && this.menu.value === 0;
+    return (this.shot.gate ?? false) && this.near.value === 0;
   }
 
   get moving(): boolean {
     return (
       this.menu.value !== (this.open ? 1 : 0) ||
+      this.near.value !== (this.open ? 1 : 0) ||
       this.captions.length > 0 ||
       this.depth.value > 0 ||
       (this.wish > 0 && !!this.place)
@@ -436,6 +451,9 @@ export class Stage {
     // Somebody has opened the page on its last slide: there has been no evening yet.
     if (!this.slide) return null;
     const { shot, place, glow, progress } = this;
+    const [near, fan] = [this.near.value, this.menu.value];
+    this.near.stop(0);
+    this.menu.stop(0);
     if (place) place.scene.visible = false;
     this.place = null;
     this.indoors = false;
@@ -457,15 +475,17 @@ export class Stage {
     const [w, h] = [from.width * k, from.height * k];
     to.getContext('2d')?.drawImage(from, (to.width - w) / 2, (to.height - h) / 2, w, h);
     Object.assign(this, { shot, place, glow, progress });
+    this.near.stop(near);
+    this.menu.stop(fan);
     return to;
   }
 
   frame(dt: number, cycle: Cycle): void {
     this.time += dt;
     const { light, screen, post, camera, view } = this;
-    this.menu.step(this.open ? 1 : 0, this.still ? 1000 : this.open ? 10 : 14, dt);
+    if (dt > 0) this.approach(cycle, dt);
     // The magazine opens from the room, so whoever is inside a slide is brought back out of it first.
-    const wish = this.place && !this.open && !cycle.jammed ? this.wish : 0;
+    const wish = this.place && !this.open && !cycle.jammed ? this.place.rest(this.wish) : 0;
     if (this.depth.value < wish || cycle.steady)
       this.depth.step(wish, wish ? 1.4 * (this.place?.pace ?? 1) : 2.6, dt);
     const lamp = this.lamp;
@@ -477,6 +497,7 @@ export class Stage {
     light.set('uTime', this.time);
     light.set('uShutter', cycle.shutter * lamp ** 1.6);
     light.set('uDrop', (1 - cycle.drop) * 0.9);
+    light.set('uTeeth', cycle.turn);
     const picture = screen.picture.material.uniforms['uWarm'];
     if (picture) picture.value = warm;
     screen.set('uFocus', cycle.focus);
@@ -501,7 +522,8 @@ export class Stage {
     light
       .color('uLeak')
       .setRGB(1, 0.62, 0.28)
-      .multiplyScalar(lamp * 3.4);
+      // With the shutter closed all of the light goes round inside the housing and out of its slots.
+      .multiplyScalar(lamp * (3.4 + 8 * (1 - cycle.shutter)));
     light.color('uMoon').setRGB(0.1, 0.17, 0.34).multiplyScalar(0.42);
 
     this.look.x = ease(this.look.x, this.still ? 0 : this.pointer.x, 2.2, dt);
@@ -541,7 +563,10 @@ export class Stage {
     if (place) {
       place.scene.visible = deep > 0.002;
       // From the photographer's place the picture fills the view; past it there is no wall to be seen.
+      const was = this.indoors;
       this.indoors = deep > 0.42 || (deep > 0.3 && place.covers(camera));
+      // The room ends five metres away and the sky does not: the camera has to know which one it is in, now.
+      if (was !== this.indoors) this.stand();
       this.lens.pixel = pixel * this.part;
       this.lens.focal = view.focal;
       this.lens.aperture = view.aperture;
@@ -570,13 +595,31 @@ export class Stage {
     post.render(this.renderer, camera);
   }
 
+  /**
+   * The menu is the drum seen from close by. A slide picked there, or one that is many teeth away, is wound to
+   * while we look at the drum; then the light comes back and we are in front of the picture. A cut, not a flight.
+   */
+  private approach(cycle: Cycle, dt: number): void {
+    const { menu, near, open, still } = this;
+    const goal = open ? 1 : 0;
+    const rate = still ? 1000 : open ? 10 : 14;
+    menu.step(goal, rate, dt);
+    if (!still && cycle.dark && (cycle.far || near.value > 0.5)) {
+      near.stop(1);
+      this.wound = true;
+    } else if (this.wound && !cycle.dark) {
+      this.wound = false;
+      if (!open) near.stop(0);
+    } else if (still || open || !cycle.rising || near.value < 0.5) near.step(goal, rate, dt);
+  }
+  private wound = false;
+
   private stand(): void {
     const { shot, view, light } = this;
     const table = this.upright ? TALL : WIDE;
     const inside = this.gated;
-    const m = this.menu.value;
+    const m = this.near.value;
     view.set(shot.gate && !inside ? table.exit : shot, this.still ? 0 : this.progress);
-    if (this.arrive < 1) view.towards(table.intro, 1 - smooth(this.arrive), 0.03);
     if (m > 0) view.towards(table.menu, smooth(m), 0.16);
     const [w, h] = this.size;
     const aspect = w / h;
@@ -610,7 +653,17 @@ export class Stage {
       aspect,
       reference,
       inside ? RANGE.gate : this.indoors ? RANGE.place : RANGE.room,
+      this.margin,
     );
+  }
+
+  /** Milliseconds one picture takes, with nobody watching. Reading a point back makes the card finish it. */
+  cost(cycle: Cycle): number {
+    const from = performance.now();
+    this.frame(0, cycle);
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return performance.now() - from;
   }
 
   get memory(): { targets: number; textures: number; geometries: number } {

@@ -28,7 +28,7 @@ void main() {
   vec3 N = normalize(vN), V = normalize(cameraPosition - vP), lamp = vec3(1., .80, .55), col;
   if (uKind > 2.5) {
     // Ribbed heat glass in front of a coiled filament, thrown far out of focus.
-    float r = length(vQ.xy) / .0235; float coil = exp(-pow(vQ.x / .0055, 2.)) * exp(-pow(vQ.y / .0085, 4.)) * (.75 + .25 * sin(vQ.y * 5200.));
+    float r = length(vQ.xy) / .0235; vec2 k = vQ.xy / vec2(.0055, .0085); k *= k; float coil = exp(-k.x - k.y * k.y) * (.75 + .25 * sin(vQ.y * 5200.));
     col = lamp * (1.3 * smoothstep(1., .72, r) * (1. - .45 * r * r) + 2.6 * coil) * uShutter + lamp * .006;
   } else if (uKind > 1.5) {
     vec2 uv = vQ.xy / vec2(${MOUNT.w.toFixed(4)}, ${MOUNT.h.toFixed(4)}) + .5; uv.y = 1. - uv.y; // as seen from the lens: on its head

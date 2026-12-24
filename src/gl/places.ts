@@ -48,6 +48,8 @@ export interface Place {
   readonly tall?: readonly [Step, ...Step[]];
   /** How much brighter it is there than on the cloth of the screen. */
   readonly light?: number;
+  /** Part of the way, 0..1 like the depth, where something is right in front of one's face: walked, never stood in. */
+  readonly pass?: readonly [number, number];
   /** Below 1 for a long way. */
   readonly pace?: number;
   /** What is underfoot, for the ear. */
@@ -117,6 +119,7 @@ export const PLACES: Record<PlaceName, Place> = {
       { at: [-0.1, 0.12, 5.7], look: [-0.2, 0.2, 12], focal: 1.2, aperture: 0.01 },
       { at: [-0.2, 0.2, 7.4], look: [-0.8, 1.5, 20], focal: 30, aperture: 0.0025 },
     ],
+    pass: [0.78, 0.93],
     ground: 'grass',
     light: 1.18,
     stride: 0.76,

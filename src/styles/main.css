@@ -22,6 +22,32 @@
   unicode-range: U+0400-04FF, U+2116;
   font-display: swap;
 }
+/* For the first moment: letters every computer has, brought to the same width and height, so that no line moves. */
+@font-face {
+  font-family: 'Cut Paper';
+  src: local('Arial Black'), local('Arial-Black');
+  size-adjust: 122.7%;
+  ascent-override: 80.7%;
+  descent-override: 17.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Cut Paper';
+  src: local('Arial Black'), local('Arial-Black');
+  unicode-range: U+0400-04FF;
+  size-adjust: 138.6%;
+  ascent-override: 64.9%;
+  descent-override: 18%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Road Sign';
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 101.5%;
+  ascent-override: 86.7%;
+  descent-override: 37.4%;
+  line-gap-override: 0%;
+}
 
 :root {
   --dark: #0b0807;
@@ -31,6 +57,7 @@
   --stamp: #ff9d7e;
   --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
   --drop: cubic-bezier(0.55, 0, 1, 0.45);
+  --back: cubic-bezier(0.3, 1.5, 0.5, 1);
   color-scheme: dark;
 }
 * {
@@ -45,6 +72,7 @@ body {
   color: var(--light);
   font:
     500 18px/1.5 Overpass,
+    'Road Sign',
     system-ui,
     sans-serif;
   text-rendering: optimizeLegibility;
@@ -56,6 +84,7 @@ h2 {
   font:
     400 clamp(1.8rem, 1.1rem + 1.9vw, 3.1rem) / 1.08 Chango,
     'Seymour One',
+    'Cut Paper',
     sans-serif;
   letter-spacing: -0.005em;
   text-wrap: balance;
@@ -119,6 +148,7 @@ a {
   background: none;
   font:
     700 18px/1.2 Overpass,
+    'Road Sign',
     system-ui,
     sans-serif;
   color: var(--pencil);
@@ -139,7 +169,7 @@ a {
   box-shadow:
     inset 0 1px #fff8e8,
     inset 0 -14px 14px -14px #6b543080;
-  transition: translate 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+  transition: translate 0.22s var(--back);
 }
 .mount::after {
   content: '';
@@ -148,9 +178,13 @@ a {
   height: 7px;
   background: linear-gradient(#000, #191411 60%, #51463a);
 }
-.mount:hover > span,
 .mount:focus-visible > span {
   translate: 0 7px;
+}
+@media (hover: hover) {
+  .mount:hover > span {
+    translate: 0 7px;
+  }
 }
 .mount:active > span,
 .mount.gone > span {
@@ -166,8 +200,13 @@ a {
   text-underline-offset: 0.25em;
   text-decoration-thickness: 1px;
 }
-.link:hover {
-  text-decoration-thickness: 3px;
+@media (hover: hover) {
+  .link:hover {
+    text-decoration-thickness: 3px;
+  }
+}
+.link:active {
+  color: #ffb45e;
 }
 .act {
   display: flex;
@@ -188,20 +227,29 @@ a {
   color: var(--light);
   font:
     600 16px/1.2 Overpass,
+    'Road Sign',
     system-ui,
     sans-serif;
   cursor: pointer;
+  /* Down at once, up on its spring. */
+  transition:
+    translate 0.2s var(--back),
+    box-shadow 0.2s var(--back);
+  -webkit-tap-highlight-color: transparent;
 }
-.key:hover {
-  background: linear-gradient(#4a433e, #312b27);
+@media (hover: hover) {
+  .key:hover {
+    background: linear-gradient(#4a433e, #312b27);
+  }
 }
 .key:active {
   translate: 0 3px;
+  transition-duration: 0.02s;
   box-shadow:
     inset 0 1px #6a5f56,
     0 1px 0 #0f0c0a;
 }
-/* The way in is the best thing on the page, so it wears the red of the remote. */
+/* The way in is the best thing on the page, so nothing else on it is red. */
 .enter .key {
   min-height: 56px;
   padding: 12px 26px;
@@ -214,13 +262,31 @@ a {
   font-size: 20px;
   font-weight: 700;
 }
-.enter .key:hover {
-  background: linear-gradient(#cf4422, #ad3015);
+@media (hover: hover) {
+  .enter .key:hover {
+    background: linear-gradient(#d64a27, #b03217);
+    translate: 0 -2px;
+    box-shadow:
+      inset 0 1px #f7a487,
+      0 7px 0 #5c1607,
+      0 18px 44px #000b;
+  }
 }
 .enter .key:active {
+  translate: 0 3px;
   box-shadow:
     inset 0 1px #ef8d6e,
     0 2px 0 #5c1607;
+}
+/* The place behind the slide is still being carried here. */
+.enter .key[aria-busy='true'] {
+  translate: 0 3px;
+  animation: ember 0.7s infinite alternate;
+}
+@keyframes ember {
+  to {
+    filter: brightness(0.7);
+  }
 }
 .live.door {
   cursor: pointer;
@@ -240,6 +306,7 @@ a {
   color: var(--light);
   font:
     600 16px/1 Overpass,
+    'Road Sign',
     system-ui,
     sans-serif;
   text-decoration: none;
@@ -247,9 +314,34 @@ a {
   white-space: nowrap;
   cursor: pointer;
 }
-.tool:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
+/* A filament under the word: it warms from one end, and stays lit while the thing is on. */
+.tool {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.tool::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 7px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ffc46e;
+  box-shadow: 0 0 12px 1px #ff8a1fb0;
+  scale: 0 1;
+  transform-origin: 0 50%;
+  transition: scale 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.tool:is([aria-pressed='true'], [aria-expanded='true'], :active)::after {
+  scale: 1 1;
+}
+.tool:active {
+  translate: 0 1px;
+  color: #ffe2b0;
+}
+@media (hover: hover) {
+  .tool:hover::after {
+    scale: 1 1;
+  }
 }
 
 .stage {
@@ -286,6 +378,7 @@ a {
   padding: 10px;
   font:
     400 20px/24px Chango,
+    'Cut Paper',
     sans-serif;
   text-decoration: none;
   text-shadow: 0 0 10px #000a;
@@ -294,30 +387,88 @@ a {
   display: flex;
 }
 
-/* Without the projector: a page of photographs. */
+/* Without the projector the same moments hang there as photographs, and the words stand where they always do. */
 .slot,
 .gone,
 .post {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 88px var(--edge) 24px;
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 100svh;
+  padding: 88px max(var(--edge), 5vw) 12vh;
+  overflow: clip;
+}
+/*
+  The photograph is taken wider and taller than any window, and is pinned by the point the lens looks at: whatever the
+  window, it shows exactly what the projector would. See art/stills.mjs.
+*/
+.still {
+  position: absolute;
+  inset: 0;
 }
 .still img {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 0 0 24px;
-  border-radius: 4px;
-  background: #1a120e;
+  position: absolute;
+  top: calc(var(--y) * 1%);
+  left: calc(var(--x) * 1%);
+  width: auto;
+  max-width: none;
+  height: max(min(128lvh, 80vw), 64vw, 100%);
+  aspect-ratio: 1600 / 1024;
+  object-fit: cover;
+  translate: calc(var(--x) * -1%) calc(var(--y) * -1%);
 }
 .say {
-  max-width: 34rem;
+  position: relative;
+  z-index: 1;
+  width: min(32vw, 29rem);
+}
+.say-snow {
+  width: min(36vw, 34rem);
+}
+:is(.say-picnic, .say-yours) {
+  justify-self: end;
 }
 .js:not(.flat) .still {
   display: none;
 }
-.flat .remote,
-.flat [data-lights],
+/* While the projector is being carried in, the photograph of this moment hangs where the picture will be. */
+.waiting .hung > .still,
+.waiting :is(.post, .gone) > .still {
+  display: block;
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100lvh;
+  overflow: clip;
+  animation: lamp 0.7s;
+}
+.waiting.moved .hung > .still {
+  animation: seen 0.12s;
+}
+/* The filament takes a moment. */
+@keyframes lamp {
+  from {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 0.75;
+  }
+  52% {
+    opacity: 0.6;
+  }
+}
+.waiting :is([data-lights]:not(.thumb), .wipe, .enter) {
+  visibility: hidden;
+}
+.waiting .enter {
+  display: flex;
+}
+.waiting .thumb[data-lights] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.flat .tools [data-lights],
+.flat .remote [data-lights],
 .flat .wipe,
 html:not(.js) :is(.remote, .tools button, .wipe, .own .gate, .rule) {
   display: none;
@@ -331,9 +482,10 @@ html:not(.js) .own :is(.mount, input) {
 
 /* With it: every slide is a screenful of scroll, and the words change in the dark. */
 .js:not(.flat) .slot {
-  max-width: none;
+  position: static;
+  display: block;
+  min-height: 0;
   height: 86vh;
-  margin: 0;
   padding: 0;
 }
 .js:not(.flat) .slot:is(:first-child, :last-child) {
@@ -361,10 +513,6 @@ html:not(.js) .own :is(.mount, input) {
 .js:not(.flat) .slot > .say {
   left: max(var(--edge), 5vw);
   bottom: 12vh;
-  width: min(32vw, 29rem);
-}
-.js:not(.flat) .slot > .say-snow {
-  width: min(36vw, 34rem);
 }
 /* A slide that can be walked into is two screens long: the room, then the place. */
 .js:not(.flat) .slot[data-deep] {
@@ -372,15 +520,37 @@ html:not(.js) .own :is(.mount, input) {
   height: 230vh;
 }
 .enter,
-.there,
-.snap {
+.there {
   display: none;
 }
 .live .enter {
   display: flex;
 }
+/* They come back only when the names in the magazine have gone. */
 .live .slot > .say {
-  transition: opacity 0.2s;
+  transition:
+    opacity 0.07s,
+    visibility 0s 0.18s;
+}
+/* Words come down with their slide and knock once against the bottom of the gate. */
+.moved .slot.on > .say {
+  animation: fall 0.34s backwards;
+}
+@keyframes fall {
+  from {
+    translate: 0 -26px;
+    opacity: 0;
+    animation-timing-function: var(--drop);
+  }
+  33% {
+    translate: 0;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  58% {
+    translate: 0 -4px;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+  }
 }
 .live.in .slot.on > .say {
   opacity: 0;
@@ -431,13 +601,14 @@ html:not(.js) .own :is(.mount, input) {
   font:
     400 clamp(1.5rem, 1rem + 1.6vw, 2.6rem) / 1.1 Chango,
     'Seymour One',
+    'Cut Paper',
     sans-serif;
   text-shadow:
     0 0 2px #000c,
     0 2px 22px #000c;
 }
 /* The dark behind the words is the corner of the room, made a little deeper. */
-.js:not(.flat) .say::before {
+.say::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -449,7 +620,7 @@ html:not(.js) .own :is(.mount, input) {
   left: auto !important;
   right: max(var(--edge), 5vw);
 }
-.js:not(.flat) :is(.say-picnic, .say-yours)::before {
+:is(.say-picnic, .say-yours)::before {
   inset: -160px -24vw -260px -200px;
 }
 
@@ -461,16 +632,36 @@ html:not(.js) .own :is(.mount, input) {
 .live .stage {
   opacity: 1;
 }
+.waiting .stage {
+  transition: opacity 0.35s;
+}
 /* The lamp is on: the same words are now light on cloth, so the printed ones step aside. */
 .say-title h1 {
   font-size: clamp(3rem, 7vw, 6.6rem);
   line-height: 0.95;
 }
-.live .say-title h1 {
+.live .say-title h1,
+.flat .say-title h1,
+html:not(.js) .say-title h1 {
   position: absolute;
   bottom: 100%;
   opacity: 0;
   transition: opacity 0.35s 0.55s;
+}
+/* The name is on the photograph. If that is late, the letters stand in for it. */
+.waiting:not(.live) .say-title h1 {
+  position: absolute;
+  bottom: 100%;
+  opacity: 0;
+  animation: stand-in 0.3s 0.7s forwards;
+}
+.waiting.lit .say-title h1 {
+  animation: none;
+}
+@keyframes stand-in {
+  to {
+    opacity: 1;
+  }
 }
 .lead {
   font-size: clamp(1.15rem, 0.9rem + 0.7vw, 1.55rem);
@@ -488,6 +679,7 @@ html:not(.js) .own :is(.mount, input) {
   font:
     400 1.2em/1.25 Chango,
     'Seymour One',
+    'Cut Paper',
     sans-serif;
 }
 .sum b {
@@ -495,6 +687,7 @@ html:not(.js) .own :is(.mount, input) {
   font:
     400 clamp(2rem, 3.4vw, 3rem) / 1.1 Chango,
     'Seymour One',
+    'Cut Paper',
     sans-serif;
 }
 .live .say-price .sum b {
@@ -594,6 +787,7 @@ details:last-child {
 summary {
   display: flex;
   align-items: center;
+  gap: 14px;
   min-height: 50px;
   font-weight: 700;
   cursor: pointer;
@@ -602,12 +796,54 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
-summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+/* A little slide for every question: put in upright, it lights up. */
+summary::before {
+  content: '';
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  background:
+    linear-gradient(#1b1310, #1b1310) center / 14px 9px no-repeat,
+    linear-gradient(#efe5ce, #d5c7a8);
+  box-shadow: 0 2px 4px #0009;
+  transition: rotate 0.22s var(--back);
+}
+details[open] summary::before {
+  rotate: 90deg;
+  background:
+    linear-gradient(#ffd890, #ff9d3c) center / 14px 9px no-repeat,
+    linear-gradient(#efe5ce, #d5c7a8);
+  box-shadow: 0 0 12px #ff9a3c90;
+}
+summary:active::before {
+  rotate: 45deg;
+}
+@media (hover: hover) {
+  summary:hover::before {
+    rotate: 20deg;
+  }
+  details[open] summary:hover::before {
+    rotate: 90deg;
+  }
+}
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 0.24s cubic-bezier(0.3, 0.8, 0.3, 1),
+      content-visibility 0.24s allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
 }
 details p {
-  margin: 0 0 16px;
+  margin: 0 0 16px 38px;
 }
 #photo {
   position: absolute;
@@ -641,8 +877,15 @@ details p {
     inset 0 1px #81766a,
     0 12px 26px #000c;
 }
-.live .remote {
+.js .remote {
   display: flex;
+}
+/* Nothing further this way: the key stays down. */
+.remote button[aria-disabled] {
+  translate: 0 3px;
+  box-shadow: 0 1px 0 #0008;
+  opacity: 0.45;
+  cursor: default;
 }
 .remote::after {
   content: '';
@@ -660,27 +903,55 @@ details p {
   place-items: center;
   border: 0;
   border-radius: 5px;
-  background: linear-gradient(#efe5ce, #cbbd9e);
-  box-shadow: 0 4px 0 #7b6c50;
+  background: linear-gradient(#5b534b, #37312c);
+  box-shadow:
+    inset 0 1px #857a6d,
+    0 4px 0 #14100e;
   cursor: pointer;
+  transition:
+    translate 0.2s var(--back),
+    box-shadow 0.2s var(--back);
+  -webkit-tap-highlight-color: transparent;
 }
 .remote button:last-child {
-  background: linear-gradient(#e2502c, #b93317);
-  box-shadow: 0 4px 0 #6e1c0b;
+  background: linear-gradient(#efe5ce, #cbbd9e);
+  box-shadow:
+    inset 0 1px #fff8e8,
+    0 4px 0 #7b6c50;
 }
 .remote button:active {
   translate: 0 3px;
+  transition-duration: 0.02s;
   box-shadow: 0 1px 0 #0008;
+}
+.remote .thumb {
+  display: none;
+}
+.thumb svg {
+  width: 26px;
+  fill: none;
+  stroke: var(--light);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.thumb[aria-pressed='true'] svg {
+  stroke: #ffc56b;
+  filter: drop-shadow(0 0 5px #ff9d3ccc);
+}
+.thumb[aria-pressed='true'] .off,
+.thumb[aria-pressed='false'] .heard {
+  display: none;
 }
 .remote i {
   width: 0;
   border: 8px solid #0000;
-  border-right: 13px solid var(--pencil);
+  border-right: 13px solid var(--light);
   border-left: 0;
 }
 .remote button:last-child i {
   border-right: 0;
-  border-left: 13px solid #fff3dd;
+  border-left: 13px solid var(--pencil);
 }
 
 /* The magazine */
@@ -689,7 +960,7 @@ details p {
   inset: 0;
   width: 100%;
   max-width: none;
-  height: 100dvh;
+  height: 100svh;
   max-height: none;
   margin: 0;
   padding: 7vh max(var(--edge), 6vw) 4vh;
@@ -701,6 +972,38 @@ details p {
 }
 .magazine::backdrop {
   background: linear-gradient(90deg, #080504e6, #08050499 45%, #08050400 62%);
+  opacity: 0;
+}
+.magazine,
+.magazine::backdrop {
+  transition:
+    opacity 0.17s,
+    display 0.17s allow-discrete,
+    overlay 0.17s allow-discrete;
+}
+.magazine[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .magazine[open]::backdrop {
+    opacity: 0;
+  }
+}
+.magazine:not([open]) {
+  pointer-events: none;
+}
+/* Back up into the drum, the last one first. */
+.magazine:not([open]) li :is(b, span),
+.magazine:not([open]) .below {
+  translate: 0 -24px;
+  opacity: 0;
+  transition:
+    translate 0.09s calc((12 - var(--i, 12)) * 0.006s) var(--drop),
+    opacity 0.09s calc((12 - var(--i, 12)) * 0.006s);
+}
+.picking {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 html:not(.live) .magazine::backdrop {
   background: #0b0807f5;
@@ -720,6 +1023,7 @@ html:not(.live) .magazine::backdrop {
   font:
     400 clamp(1rem, 2.7vh, 1.6rem) / 1.1 Chango,
     'Seymour One',
+    'Cut Paper',
     sans-serif;
   text-shadow: 0 0 10px #000;
 }
@@ -736,7 +1040,11 @@ html:not(.live) .magazine::backdrop {
     sans-serif;
   text-shadow: none;
   border-radius: 2px;
-  transition: translate 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+  transition: translate 0.2s var(--back);
+}
+.magazine li a:active b {
+  translate: 0 4px;
+  transition-duration: 0.03s;
 }
 .magazine li a:is(:hover, :focus-visible, .near) b {
   translate: 0 -8px;
@@ -755,11 +1063,11 @@ html:not(.live) .magazine::backdrop {
 }
 /* Names come out in the order the slides leave the drum: the mount drops, and only then can you read it. */
 .magazine[open] li b {
-  animation: land 0.112s calc(0.12s + var(--i) * 0.03s) var(--drop) backwards;
+  animation: land 0.112s calc(0.03s + var(--i) * 0.016s) var(--drop) backwards;
 }
 .magazine[open] li span,
 .magazine[open] .below {
-  animation: seen 0.01s calc(0.23s + var(--i, 13) * 0.03s) backwards;
+  animation: seen 0.01s calc(0.14s + var(--i, 13) * 0.016s) backwards;
 }
 @keyframes land {
   from {
@@ -777,6 +1085,16 @@ html:not(.live) .magazine::backdrop {
 }
 .picking :is(.slot > .say, .remote, .top, .label, .gone .say) {
   visibility: hidden;
+  transition: none;
+}
+/* No frame round a name that has not come down yet. */
+.magazine[open] li a:focus-visible {
+  animation: ring 0.01s 0.24s backwards;
+}
+@keyframes ring {
+  from {
+    outline-color: #0000;
+  }
 }
 .voice {
   position: absolute;
@@ -787,11 +1105,50 @@ html:not(.live) .magazine::backdrop {
   clip-path: inset(50%);
 }
 
+/* To the order page: the light goes out on this one, and the mount that was pressed becomes the address label. */
+@view-transition {
+  navigation: auto;
+}
+/* The room stays until the next one has been set up behind it; whoever is quick can already press through. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: out 0.72s both;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+::view-transition-group(card) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
+}
+::view-transition-image-pair(card) {
+  animation-duration: 0.42s;
+}
+.slot.on .act > .mount,
+.label {
+  view-transition-name: card;
+}
+/* A lamp that is switched off: bright, then orange, then gone. */
+@keyframes out {
+  25% {
+    opacity: 1;
+    filter: brightness(0.8);
+  }
+  to {
+    opacity: 0;
+    filter: brightness(0.25) sepia(0.5);
+  }
+}
+
 /* The address label */
 .post {
-  min-height: 100svh;
-  display: grid;
   align-items: center;
+  padding: 80px max(var(--edge), 5vw) 40px;
 }
 .label {
   position: relative;
@@ -810,6 +1167,32 @@ html:not(.live) .magazine::backdrop {
     )
     9;
   box-shadow: 0 18px 50px #000a;
+}
+/* A wide window is seldom a tall one: the whole label and its button have to be on it. */
+@media (min-width: 640px) {
+  .label {
+    max-width: 39rem;
+    padding: 24px 32px;
+  }
+  .label form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 28px;
+    align-items: end;
+  }
+  .label form > :is(.field:nth-of-type(3), .small) {
+    grid-column: 1 / -1;
+  }
+  .label form > .tick {
+    margin-bottom: 14px;
+  }
+  .label form > .mount {
+    justify-self: end;
+  }
+  .label form > .small {
+    margin: 0 0 4px;
+    font-size: 16px;
+  }
 }
 .label h1 {
   font-size: clamp(1.7rem, 1.2rem + 1.4vw, 2.5rem);
@@ -841,6 +1224,7 @@ html:not(.live) .magazine::backdrop {
   color: inherit;
   font:
     500 18px/1.3 Overpass,
+    'Road Sign',
     system-ui,
     sans-serif;
   color-scheme: light;
@@ -875,25 +1259,8 @@ html:not(.live) .magazine::backdrop {
 .label .mount {
   margin: 0 0 14px;
 }
-.js:not(.flat) .post {
-  max-width: none;
-  margin: 0;
-  padding: 80px max(var(--edge), 5vw) 40px;
-}
-
-.js:not(.flat) .gone {
-  max-width: none;
-  min-height: 100svh;
-  margin: 0;
-  display: grid;
-  align-content: end;
-  padding: 0 max(var(--edge), 5vw) 12vh;
-}
 .gone .say {
-  position: relative;
   z-index: 2;
-}
-.js .gone .say {
   width: min(31vw, 27rem);
 }
 
@@ -931,58 +1298,124 @@ html:not(.live) .magazine::backdrop {
   }
   .js:not(.flat) .slot > .say {
     bottom: 5vh;
+  }
+  .slot > .say {
     width: 36vw;
+  }
+  /* These two stand where the remote control lies. */
+  .js:not(.flat) .slot > :is(.say-picnic, .say-yours) {
+    bottom: 84px;
+  }
+  .post {
+    padding-block: 62px 16px;
+  }
+  .label {
+    padding: 14px 26px;
   }
   h1,
   h2 {
     font-size: 1.5rem;
   }
+  /* Thirteen names in two columns, so that every one of them is still as tall as a finger. */
+  .magazine {
+    padding-block: 20px 8px;
+  }
+  .magazine ol {
+    display: grid;
+    grid-template-rows: repeat(7, auto);
+    grid-auto-flow: column;
+    gap: 0 28px;
+  }
   .magazine li a {
-    min-height: 0;
-    padding: 2px 0;
+    min-height: 44px;
+    max-width: 23vw;
+    gap: 12px;
+    font-size: 1rem;
+  }
+  .below {
+    margin-top: 0;
+  }
+}
+@media (max-height: 460px) {
+  .js:not(.flat) .slot > .say {
+    bottom: 14px;
+  }
+  .js:not(.flat) .slot > :is(.say-picnic, .say-yours) {
+    bottom: 76px;
+  }
+  .slot > .say {
+    width: 41vw;
+  }
+  .slot > .say-title {
+    width: 56vw;
+  }
+  .say :is(h1, h2),
+  :lang(ru) .say :is(h1, h2) {
+    font-size: 1.3rem;
+    margin-bottom: 0.3em;
+  }
+  .say :is(p, li) {
+    margin-bottom: 0.5em;
+    line-height: 1.35;
+  }
+  .say .act {
+    margin-top: 0.6em;
+  }
+  .say summary {
+    min-height: 44px;
+  }
+  .enter .key {
+    min-height: 46px;
+    padding: 8px 18px;
+    font-size: 17px;
+  }
+  .live .there {
+    bottom: 16px;
+  }
+  .remote {
+    bottom: 14px;
   }
 }
 
 /* Upright: the picture above, the words under it, one thought at a time. */
 @media (max-aspect-ratio: 17/20) {
-  html.js:not(.flat):not([data-page='order']) {
-    scroll-snap-type: y mandatory;
-  }
   .js:not(.flat) .slot,
   .js:not(.flat) .slot:is(:first-child, :last-child) {
     height: 100svh;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
   }
   .js:not(.flat) .slot > .say,
   .js:not(.flat) :is(.say-picnic, .say-yours, .say-ask) {
     left: var(--edge) !important;
     right: var(--edge);
-    bottom: calc(22px + env(safe-area-inset-bottom));
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .slot,
+  .gone {
+    padding: 50svh var(--edge) calc(88px + env(safe-area-inset-bottom));
+  }
+  .slot > .say {
+    justify-self: start;
     width: auto;
     max-width: 34rem;
   }
-  .js:not(.flat) .slot > .say::before {
-    inset: -70px -60px -60px;
+  .still img {
+    top: calc(var(--v) * 1%);
+    left: calc(var(--u) * 1%);
+    height: max(min(105lvh, 227.3vw), 131.3vw, 100%);
+    aspect-ratio: 848 / 1113;
+    translate: calc(var(--u) * -1%) calc(var(--v) * -1%);
+  }
+  .slot > .say::before {
+    inset: -70px -100vw -140px;
     background: linear-gradient(#08050400, #080504d0 34%, #080504f0);
   }
   .js:not(.flat) .slot[data-deep] {
     height: 200svh;
   }
-  .live .snap {
-    position: absolute;
-    top: 100svh;
-    left: 0;
-    display: block;
-    width: 1px;
-    height: 100svh;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-  }
   .live .there {
     left: var(--edge);
     right: var(--edge);
-    bottom: calc(22px + env(safe-area-inset-bottom));
+    bottom: calc(88px + env(safe-area-inset-bottom));
     display: grid;
     justify-items: start;
   }
@@ -991,14 +1424,28 @@ html:not(.live) .magazine::backdrop {
     height: 34svh;
     background: linear-gradient(to top, #070505eb, #070505b8 52%, #07050500);
   }
-  .live .remote {
-    display: none;
+  /* Under the thumb: light, sound, back, next. The words stand on top of it. */
+  .remote {
+    right: var(--edge);
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    gap: 5px;
+    padding: 5px 5px 9px;
+  }
+  .remote button {
+    width: 46px;
+    height: 46px;
+  }
+  .remote .thumb {
+    display: grid;
+  }
+  .remote .thumb + .thumb {
+    margin-right: 10px;
   }
   .js:not(.flat) .say > :last-child {
     margin-bottom: 0;
   }
   .magazine {
-    padding: 40dvh var(--edge) calc(20px + env(safe-area-inset-bottom));
+    padding: 40svh var(--edge) calc(20px + env(safe-area-inset-bottom));
   }
   .magazine::backdrop {
     background: linear-gradient(#08050400 26%, #080504e6 44%);
@@ -1007,24 +1454,44 @@ html:not(.live) .magazine::backdrop {
     min-height: 46px;
     font-size: 1.1rem;
   }
-  .js:not(.flat) .post {
+  .post {
     padding: 40svh 12px 24px;
   }
   .label {
     padding: 22px 18px;
   }
-  .js .gone .say {
+  .gone .say {
     width: auto;
   }
-  .js:not(.flat) .gone {
-    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+/* A tablet held upright is read from further away than a phone, and there is room. */
+@media (max-aspect-ratio: 17/20) and (min-width: 640px) {
+  body {
+    font-size: 21px;
+  }
+  .js:not(.flat) .slot > .say,
+  .js:not(.flat) :is(.say-picnic, .say-yours, .say-ask),
+  .live .there {
+    left: 6vw !important;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    max-width: 40rem;
+  }
+  .magazine {
+    padding-inline: 6vw;
+  }
+  .post {
+    padding: 38svh 6vw 5vw;
+  }
+  .label {
+    max-width: none;
+    padding: 30px 34px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .js:not(.flat) .slot[data-deep] {
     height: 86vh;
   }
-  .live :is(.enter, .there, .snap) {
+  .live :is(.enter, .there) {
     display: none;
   }
   *,

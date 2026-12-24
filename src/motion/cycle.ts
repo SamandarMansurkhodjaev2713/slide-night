@@ -1,10 +1,11 @@
 /** Seconds. Measured against the thing itself: see docs/MOTION.md. */
 export const TIME = {
-  up: 0.15,
-  turn: 0.17,
-  each: 0.03,
-  over: 0.3,
-  fall: 0.112,
+  up: 0.1,
+  turn: 0.12,
+  far: 0.36,
+  each: 0.02,
+  over: 0.26,
+  fall: 0.1,
   fade: 0.2,
   jam: 0.52,
 } as const;
@@ -24,6 +25,8 @@ export class Cycle {
   turn = 0;
   /** Lens error; 0 is sharp, sign tells which side. */
   focus = 1.2;
+  /** What the lens settles for: more than 0 while only the small copy of the slide is here. */
+  soft = 0;
   /** Tremble of the mount after it lands. */
   settle = 0;
   index = 0;
@@ -43,7 +46,9 @@ export class Cycle {
   constructor(
     /** Called in the dark. Resolves once the slide can be shown. */
     private readonly swap: (index: number) => Promise<void>,
-    private readonly sound: (what: 'lift' | 'land' | 'jam') => void,
+    private readonly sound: (what: 'lift' | 'land' | 'jam' | 'tick') => void,
+    /** The slide is let go and falls into the light. */
+    private readonly drops: () => void,
     private readonly still: boolean,
   ) {}
 
@@ -55,7 +60,7 @@ export class Cycle {
   get resting(): boolean {
     return (
       this.phase === 'rest' &&
-      Math.abs(this.focus) < 0.004 &&
+      Math.abs(this.focus - this.soft) < 0.004 &&
       Math.abs(this.speed) < 0.02 &&
       this.popped
     );
@@ -64,6 +69,20 @@ export class Cycle {
   /** Nothing mechanical is happening, whatever the lens is doing. */
   get steady(): boolean {
     return this.phase === 'rest';
+  }
+
+  /** Between two slides: the shutter is closed and the drum is on its way. */
+  get dark(): boolean {
+    return this.phase === 'dark';
+  }
+
+  get rising(): boolean {
+    return this.phase === 'up';
+  }
+
+  /** Too many teeth for one push: the drum is wound on by hand, and that is worth looking at. */
+  get far(): boolean {
+    return this.dark && Math.abs(this.index - this.from) > 2;
   }
 
   /** The cam has hold of the slide and cannot move it. */
@@ -143,36 +162,45 @@ export class Cycle {
     } else if (this.phase === 'up') {
       const k = Math.min(1, this.t / TIME.up);
       this.drop = 1 - Math.sin((k * Math.PI) / 2) ** 2;
-      this.shutter = Math.max(0, 1 - this.t / 0.05);
-      if (k === 1) this.dark();
+      this.shutter = Math.min(1, Math.max(0, (0.075 - this.t) / 0.05));
+      if (k === 1) this.change();
     } else if (this.phase === 'dark') {
       const steps = Math.abs(this.index - this.from);
-      const span = this.flip ? TIME.over : TIME.turn + TIME.each * Math.min(8, steps);
+      const span = this.flip
+        ? TIME.over
+        : this.far
+          ? TIME.far + TIME.each * Math.min(6, steps)
+          : TIME.turn;
       const k = Math.min(1, this.t / span);
       // Half a turn: edge on in the middle, where the caption changes, then the other face comes round.
       if (this.flip) this.over = k < 0.5 ? k * 2 : k * 2 - 2;
       // A ratchet: quick start, one small bounce against the tooth.
-      const e = 1 - Math.cos(k * Math.PI * 1.5) * Math.exp(-k * 5) * (1 - k);
+      const e = this.far
+        ? 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, k * 1.08))
+        : 1 - Math.cos(k * Math.PI * 1.5) * Math.exp(-k * 5) * (1 - k);
+      const tooth = Math.round(this.turn);
       this.turn = this.from + (this.index - this.from) * Math.min(1.02, e);
+      if (this.far && Math.round(this.turn) !== tooth) this.sound('tick');
       if (k === 1 && this.ready) {
         this.turn = this.index;
         this.over = 0;
         this.flip = false;
-        if (this.goal !== this.index) this.dark();
+        if (this.goal !== this.index) this.change();
         else {
           this.phase = 'down';
           this.t = 0;
+          this.drops();
         }
       }
     } else if (this.phase === 'down') {
       const k = Math.min(1, this.t / TIME.fall);
       this.drop = k * k;
-      this.shutter = Math.max(0, (k - 0.6) / 0.4);
+      this.shutter = Math.max(0, (k - 0.4) / 0.6);
       if (k === 1) {
         this.phase = 'rest';
         this.t = 0;
         this.focus = 1;
-        this.speed = -3;
+        this.speed = -8;
         this.popped = false;
         this.settle = 1;
         this.sound('land');
@@ -183,27 +211,29 @@ export class Cycle {
     this.lens(dt);
   }
 
-  /** Autofocus motor on a weak spring: it runs past, comes back, runs past a little less. */
+  /** Autofocus motor on a stiff spring: it runs past once, comes back, and in a quarter of a second it is there. */
   private lens(dt: number): void {
     if (this.phase !== 'rest' && this.phase !== 'jam') return;
     // Two seconds in the heat and the film bows; the picture swims and the lens goes after it.
-    this.sharp = !this.popped && this.phase === 'rest' && this.t > 2.3 && this.t < 2.52 ? 0.24 : 0;
+    this.sharp =
+      !this.popped && this.phase === 'rest' && this.t > 2.3 && this.t < 2.4 ? 0.2 : this.soft;
     if (this.t > 2.6) this.popped = true;
     const n = Math.max(1, Math.ceil(dt / 0.008));
     for (let i = 0; i < n; i++) {
-      this.speed += (-118 * (this.focus - this.sharp) - 7.2 * this.speed) * (dt / n);
+      this.speed += (-820 * (this.focus - this.sharp) - 27 * this.speed) * (dt / n);
       this.focus += this.speed * (dt / n);
     }
     if (this.popped && Math.abs(this.focus) < 0.004 && Math.abs(this.speed) < 0.02) this.focus = 0;
   }
 
-  private dark(): void {
+  private change(): void {
     this.phase = 'dark';
     this.t = 0;
     this.shutter = 0;
     this.from = this.index;
     this.index = this.goal;
     this.ready = false;
+    this.soft = 0;
     const mine = this.index;
     const done = (): void => {
       if (mine === this.index) this.ready = true;
@@ -219,13 +249,14 @@ export class Cycle {
     const k = Math.min(1, this.t / TIME.fade);
     if (this.phase === 'up') {
       this.shutter = 1 - k;
-      if (k === 1) this.dark();
+      if (k === 1) this.change();
     } else if (this.phase === 'dark') {
       if (!this.ready) return;
       this.turn = this.index;
-      if (this.goal !== this.index) return this.dark();
+      if (this.goal !== this.index) return this.change();
       this.phase = 'down';
       this.t = 0;
+      this.drops();
     } else if (this.phase === 'down') {
       this.drop = 1;
       this.shutter = k;

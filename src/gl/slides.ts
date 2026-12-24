@@ -7,6 +7,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Card } from '../state/deck';
+import { bring } from './bring';
 
 /** Everything needed to put one slide in the gate. */
 export interface Slide {
@@ -70,14 +71,23 @@ type Part = [number, number, number, number];
 /** All seven films are this size. */
 const FILM = [1536, 1024] as const;
 
+const films = new Map<string, Promise<Blob>>();
+/** Films stay in memory as files, a hundred and fifty kilobytes each: whoever comes back does not wait again. */
+export function film(url: string): Promise<Blob> {
+  const known = films.get(url);
+  if (known) return known;
+  const file = bring(url).then((answer) => answer.blob());
+  films.set(url, file);
+  file.catch(() => films.delete(url));
+  return file;
+}
+
 /** Decoded away from the page, so that nothing waits for it. */
 async function decode(url: string, part: Part | null): Promise<ImageBitmap | HTMLImageElement> {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`slide ${answer.status}`);
-  const film = await answer.blob();
+  const roll = await film(url);
   try {
     const how = { imageOrientation: 'flipY', premultiplyAlpha: 'none' } as const;
-    return await (part ? createImageBitmap(film, ...part, how) : createImageBitmap(film, how));
+    return await (part ? createImageBitmap(roll, ...part, how) : createImageBitmap(roll, how));
   } catch {
     const image = new Image();
     image.src = url;
@@ -85,6 +95,9 @@ async function decode(url: string, part: Part | null): Promise<ImageBitmap | HTM
     return image;
   }
 }
+
+/** Four hundred and eighty points across. All seven are in memory before the projector is switched on. */
+export const small = (url: string): string => url.replace('slides/', 'slides/small/');
 
 const FACE = 'Chango, "Seymour One", sans-serif';
 
@@ -133,13 +146,15 @@ function paper(g: CanvasRenderingContext2D, w: number, h: number): void {
   g.fillRect(0, 0, w, h);
 }
 
-export function drawCard(card: Card, text: string, upright: boolean): HTMLCanvasElement {
+/** `size` 1 is for the screen. Small ones are for the magazine, and for asking what colour the card is. */
+export function drawCard(card: Card, text: string, upright: boolean, size = 1): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = upright ? 1024 : 1536;
-  c.height = upright ? 1536 : 1024;
-  const [w, h] = [c.width, c.height];
-  const g = c.getContext('2d');
+  const [w, h] = upright ? [1024, 1536] : [1536, 1024];
+  c.width = w * size;
+  c.height = h * size;
+  const g = c.getContext('2d', { willReadFrequently: size < 1 });
   if (!g) return c;
+  g.scale(size, size);
   g.textBaseline = 'alphabetic';
   g.textAlign = 'left';
   if (card === 'title') {
@@ -168,7 +183,8 @@ export function drawCard(card: Card, text: string, upright: boolean): HTMLCanvas
       g.lineTo(w + 20, h + 20);
     });
     paper(g, w, h);
-    const [a = '', b = ''] = text.split(' ');
+    const [name = '', guest] = text.split('|');
+    const [a = '', b = ''] = name.split(' ');
     const m = w * 0.06;
     if (upright) {
       const s = fit(g, b, FACE, w - m * 2, 400);
@@ -178,6 +194,10 @@ export function drawCard(card: Card, text: string, upright: boolean): HTMLCanvas
       const s = fit(g, b, FACE, w * 0.76, 400);
       letters(g, a, m, h * 0.46);
       letters(g, b, m, h * 0.46 + s * 0.99);
+    }
+    if (guest) {
+      fit(g, guest, FACE, w * (upright ? 0.86 : 0.6), upright ? 130 : 110);
+      letters(g, guest, m, h * (upright ? 0.86 : 0.93), '#ffdf9e');
     }
   } else if (card === 'price') {
     g.fillStyle = '#d23a18';
@@ -251,11 +271,17 @@ export class SlideBox {
     }
   }
 
+  /** The same slide from its small copy, for as long as the film is still in the post. */
+  rough(source: Source): Promise<Slide> | null {
+    if (!('url' in source)) return null;
+    return this.get({ ...source, key: `${source.key}-rough`, url: small(source.url), whole: true });
+  }
+
   private async make(source: Source): Promise<Slide> {
     let image: ImageBitmap | HTMLImageElement | HTMLCanvasElement;
     let focal = 0.5;
     // Its light on the room is read from the small copy: reading back a big one stops the page.
-    let small: ImageBitmap | HTMLImageElement | null = null;
+    let copy: ImageBitmap | HTMLImageElement | HTMLCanvasElement | null = null;
     let part: Slide['crop'] | null = null;
     if ('url' in source) {
       focal = source.focal;
@@ -263,9 +289,9 @@ export class SlideBox {
       const wide = FILM[1] * (2 / 3);
       const x = Math.round(Math.min(FILM[0] - wide, Math.max(0, focal * FILM[0] - wide / 2)));
       const cut = this.upright && !source.whole;
-      [image, small] = await Promise.all([
+      [image, copy] = await Promise.all([
         decode(source.url, cut ? [x, 0, Math.round(wide), FILM[1]] : null),
-        decode(source.url.replace('slides/', 'slides/small/'), null).catch(() => null),
+        source.url.includes('/small/') ? null : decode(small(source.url), null).catch(() => null),
       ]);
       if (cut && 'close' in image) {
         focal = 0.5;
@@ -277,6 +303,7 @@ export class SlideBox {
         document.fonts.load('80px "Seymour One"', 'Ваш'),
       ]).catch(() => undefined);
       image = drawCard(source.card, source.text, this.upright);
+      copy = drawCard(source.card, source.text, this.upright, 1 / 16);
     } else image = source.picture;
     const size: [number, number] = [image.width, image.height];
     const ratio = (this.upright ? 2 / 3 : 1.5) / (size[0] / size[1]);
@@ -297,10 +324,10 @@ export class SlideBox {
     texture.flipY = !upended;
     this.renderer.initTexture(texture);
     const aged = 'aged' in source && !!source.aged;
-    const light = small
-      ? measure(small, [small.width, small.height], part ?? crop, aged, 'close' in small)
+    const light = copy
+      ? measure(copy, [copy.width, copy.height], part ?? crop, aged, 'close' in copy)
       : measure(image, size, crop, aged, upended);
-    for (const i of [image, small]) if (i && 'close' in i) i.close();
+    for (const i of [image, copy]) if (i && 'close' in i) i.close();
     return { texture, crop, ...light };
   }
 

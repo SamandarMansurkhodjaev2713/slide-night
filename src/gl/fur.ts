@@ -50,7 +50,7 @@ void main() {
   vec3 screen = uZone[0] * a.r + uZone[1] * a.g + uZone[2] * a.b + uZone[3] * b.r + uZone[4] * b.g + uZone[5] * b.b;
   vec3 E = screen + uLamp * c.r + uMoon * c.g + uLeak * c.b;
   // Hair lets light through: with the screen behind it the outline burns.
-  float back = pow(max(0., dot(-V, S)), 3.) * pow(1. - abs(dot(N, V)), 2.);
+  float back = pow(max(0., dot(-V, S)), 3.) * pow(max(0., 1. - abs(dot(N, V))), 2.);
   vec3 rim = zones(vP, normalize(N + S * 1.2), .35) * back * .5 * vH;
   frag = vec4(col * E * mix(.28, 1.25, vH) + (col * .6 + .14) * rim, 1.);
 }`;

@@ -1,9 +1,10 @@
 import type { Evening } from '../scene';
-import { $, $$ } from './dom';
+import { $, $$, frame } from './dom';
 import type { Path } from './stations';
+import type { Machine } from '../audio/machine';
 
 /** The menu: the drum seen from above. The slide you point at comes up to be looked at. */
-export function magazine(scene: () => Evening | null, path: Path | null): void {
+export function magazine(scene: () => Evening | null, path: Path | null, machine: Machine): void {
   const box = $<HTMLDialogElement>('.magazine');
   const button = $('[data-menu]');
   if (!box || !button) return;
@@ -23,22 +24,51 @@ export function magazine(scene: () => Evening | null, path: Path | null): void {
     box.showModal();
     root.classList.add('picking');
     scene()?.openMenu(true);
+    machine.play('fan');
     (links.find((a) => a.hasAttribute('aria-current')) ?? links[0])?.focus();
   });
   box.addEventListener('close', () => {
     root.classList.remove('picking');
     button.setAttribute('aria-expanded', 'false');
     scene()?.openMenu(false);
+    machine.play('shut');
     // The browser gives focus back while the header is still hidden, so it has to be given again.
     button.focus({ preventScroll: true });
   });
   $('[data-close]', box)?.addEventListener('click', () => box.close());
+  // A wheel turns the list and nothing else. Safari would roll the page behind the dialog while it is still opening.
+  box.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey) return;
+      e.preventDefault();
+      box.scrollTop += e.deltaY * (e.deltaMode ? 24 : 1);
+    },
+    { passive: false },
+  );
+  // On a phone it is pushed back down with a finger, the way it came up.
+  let from = 0;
+  box.addEventListener(
+    'touchstart',
+    (e) => {
+      from = box.scrollTop > 0 || e.touches.length > 1 ? 0 : (e.touches[0]?.clientY ?? 0);
+    },
+    { passive: true },
+  );
+  box.addEventListener(
+    'touchend',
+    (e) => {
+      if (from && (e.changedTouches[0]?.clientY ?? 0) - from > 90 && box.scrollTop <= 0)
+        box.close();
+    },
+    { passive: true },
+  );
   // The slides themselves can be pointed at, not only their names.
   let near = -1;
   let pressed = -1;
   const words = (e: Event): boolean => !!(e.target as Element).closest('a, button');
   const aim = (e: PointerEvent): number =>
-    scene()?.under((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2) ?? -1;
+    scene()?.under((e.clientX / frame.w) * 2 - 1, 1 - (e.clientY / frame.h) * 2) ?? -1;
   const point = (i: number): void => {
     if (i === near) return;
     near = i;
@@ -68,7 +98,7 @@ export function magazine(scene: () => Evening | null, path: Path | null): void {
       if (!path || i < 0) return;
       e.preventDefault();
       box.close();
-      path.to(i, true);
+      path.to(i);
       history.replaceState(null, '', a.hash);
     });
   }

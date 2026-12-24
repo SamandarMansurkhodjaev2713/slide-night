@@ -12,9 +12,15 @@ import {
 } from 'three';
 import { Pass } from './quad';
 
+/** One point with a number that is not a number would spread through every blur and leave a black square. */
+const SANE = /* glsl */ `
+vec3 sane(vec3 c) { return any(equal(floatBitsToUint(c) & 0x7f800000u, uvec3(0x7f800000u))) ? vec3(0) : c; }
+`;
+
 const DOWN = /* glsl */ `
+${SANE}
 uniform sampler2D uFrom; uniform vec2 uStep; uniform float uFirst, uPart;
-vec3 tap(vec2 o) { vec3 c = texture(uFrom, min(vT * uPart + o * uStep, vec2(uPart) - uStep * .5)).rgb; return uFirst > .5 ? min(c, vec3(14.)) : c; }
+vec3 tap(vec2 o) { vec3 c = texture(uFrom, min(vT * uPart + o * uStep, vec2(uPart) - uStep * .5)).rgb; return uFirst > .5 ? min(sane(c), vec3(14.)) : c; }
 void main() {
   vec3 c = tap(vec2(0)) * 4. + tap(vec2(-1)) + tap(vec2(1)) + tap(vec2(1, -1)) + tap(vec2(-1, 1)); c /= 8.;
   if (uFirst > .5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(.25, 1.4, l); }
@@ -29,6 +35,7 @@ void main() {
 }`;
 
 const FINAL = /* glsl */ `
+${SANE}
 uniform sampler2D uScene, uDepth, uAir, uGlow;
 uniform vec2 uSize, uNearFar;
 uniform float uFocal, uAperture, uMax, uTime, uExposure, uFade, uGrain, uPixel, uPart;
@@ -40,7 +47,7 @@ float metres(vec2 uv) { float z = texture(uDepth, part(uv)).r; return uNearFar.x
 float circle(float d) { return min(uAperture * abs(d - uFocal) / d * uPixel, uMax); }
 void main() {
   float d0 = metres(vT), c0 = circle(d0);
-  vec3 col = texture(uScene, part(vT)).rgb;
+  vec3 col = sane(texture(uScene, part(vT)).rgb);
 #if TAPS > 0
   // Golden-angle bokeh: a far sample may not bleed over something sharp in front of it.
   float n = 1., a = hash(gl_FragCoord.xy) * .6;
@@ -48,7 +55,7 @@ void main() {
     float r = sqrt(float(i) / float(TAPS)) * uMax; a += 2.399963;
     vec2 uv = vT + vec2(cos(a), sin(a)) * r / uSize; float d = metres(uv), c = circle(d);
     if (d > d0) c = min(c, c0 * 2.);
-    float m = smoothstep(r - 1., r + 1., c); col += mix(col / n, texture(uScene, part(uv)).rgb, m); n += 1.;
+    float m = smoothstep(r - 1., r + 1., c); col += mix(col / n, sane(texture(uScene, part(uv)).rgb), m); n += 1.;
   }
   col /= n;
 #endif
@@ -116,9 +123,14 @@ export class Post {
   private share = 1;
   private readonly from = new Vector2();
 
-  /** Drawn into textures; the last one goes to the page and is built on first use, in the dark. */
+  /** Drawn into textures. */
   get passes(): Pass[] {
     return [this.down, this.up];
+  }
+
+  /** Drawn on the page itself, and that is another output format. */
+  get last(): Pass {
+    return this.final;
   }
 
   constructor(quality: Quality) {
