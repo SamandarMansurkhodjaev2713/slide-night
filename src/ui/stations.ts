@@ -61,7 +61,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
   const to = (i: number): void => {
     if (slots[i]) scrollTo({ top: tops[i] ?? 0, behavior: 'instant' });
   };
-  /** Photographs are fetched one after another, the nearest first, for as long as they are needed. */
+  /** The nearest photographs are fetched one after another, for as long as they are needed. */
   let hung = 0;
   let fetching = false;
   const photographs = async (): Promise<void> => {
@@ -71,7 +71,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     while (root.classList.contains('waiting')) {
       const next = all
         .map((image, i) => ({ image, far: i < hung ? (hung - i) * 2.5 : i - hung }))
-        .filter(({ image }) => image?.loading === 'lazy')
+        .filter(({ image, far }) => image?.loading === 'lazy' && far < 4)
         .sort((a, b) => a.far - b.far)[0]?.image;
       if (!next) break;
       next.loading = 'eager';

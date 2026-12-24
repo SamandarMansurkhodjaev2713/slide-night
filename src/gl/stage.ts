@@ -208,10 +208,11 @@ export class Stage {
     };
     const names = ['room-a', 'room-b', 'room-c', 'near-a', 'near-b', 'near-c'];
     // What hangs on the wall was taken by the same person, a second late.
-    const photos = await Promise.all(
+    const photos = Promise.all(
       ['snow', 'dive', 'cat'].map((n) => loader.loadAsync(`${root}slides/small/${n}.webp`)),
     );
-    const [pack, parquet, paper, wood, cloth, ...lights] = await Promise.all([
+    const [prints, pack, parquet, paper, wood, cloth, ...lights] = await Promise.all([
+      photos,
       unpack(`${root}room/room.bin`),
       tile('parquet', true),
       tile('paper', true),
@@ -228,7 +229,7 @@ export class Stage {
       { parquet, paper, wood, cloth },
       Object.fromEntries(names.map((n, i) => [n, lights[i] ?? new Texture()])),
       labels,
-      photos,
+      prints,
     );
   }
 

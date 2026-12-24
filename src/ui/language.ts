@@ -1,6 +1,7 @@
 import type { Evening } from '../scene';
 import { remember } from '../state/store';
-import { $, $$, calm, onLanguage, read, retell, strings } from './dom';
+import { settle } from './address';
+import { $, calm, onLanguage, read, retell, strings } from './dom';
 
 const WORDS = [
   'aria-label',
@@ -56,15 +57,16 @@ export function language(scene: () => Evening | null): void {
   voice.setAttribute('role', 'status');
   document.body.append(voice);
   let here = location.pathname;
-  // The address will change under the page, and the tab must still find its icon.
-  for (const l of $$<HTMLLinkElement>('link[rel="icon"]')) l.setAttribute('href', l.href);
+  let settled = false;
 
   const fetchPage = (path: string): Promise<Document> => {
     const known = pages.get(path);
     if (known) return known;
     const page = fetch(path).then(async (answer) => {
       if (!answer.ok) throw new Error(`page ${answer.status}`);
-      return new DOMParser().parseFromString(await answer.text(), 'text/html');
+      const other = new DOMParser().parseFromString(await answer.text(), 'text/html');
+      settle(other, answer.url);
+      return other;
     });
     pages.set(path, page);
     page.catch(() => pages.delete(path));
@@ -103,11 +105,12 @@ export function language(scene: () => Evening | null): void {
     voice.textContent = strings.told;
   };
 
-  /** The words turn over together with the slide. */
-  const turn = (page: Document): void => {
+  /** The words turn over together with the slide, and they begin at once: the other page may still be on its way. */
+  const turn = async (coming: Promise<Document>): Promise<void> => {
     const words = $('.slot.on > .say, .gone .say, .label');
-    const e = scene();
-    if (!e || calm.matches || !words) {
+    if (calm.matches || !words) {
+      const page = await coming;
+      const e = scene();
       if (e) e.turnOver(() => apply(page));
       else apply(page);
       return;
@@ -120,28 +123,37 @@ export function language(scene: () => Evening | null): void {
       easing: 'cubic-bezier(.5,0,.9,.6)',
       fill: 'forwards',
     });
-    e.turnOver(() => {
+    const page = await coming;
+    const back = (): void => {
       apply(page);
       away.cancel();
-      const back = words.animate([at(-90), at(0)], {
-        duration: 300,
-        easing: 'cubic-bezier(.15,.6,.3,1)',
-      });
       const rest = (): void => words.classList.remove('over');
-      back.finished.then(rest, rest);
-    }, away.finished);
+      words
+        .animate([at(-90), at(0)], { duration: 300, easing: 'cubic-bezier(.15,.6,.3,1)' })
+        .finished.then(rest, rest);
+    };
+    const e = scene();
+    if (e) e.turnOver(back, away.finished);
+    else away.finished.then(back, back);
   };
 
   const go = async (address: string, push: boolean): Promise<void> => {
     const url = new URL(address, location.href);
     url.search = '';
+    // Pressed twice: it is turning already.
+    if (url.pathname === here) return;
+    here = url.pathname;
+    if (!settled) settle(document, location.href);
+    settled = true;
+    link.setAttribute('aria-busy', 'true');
+    const coming = fetchPage(url.pathname);
+    if (push) history.pushState(null, '', url.pathname + location.hash);
     try {
-      const page = await fetchPage(url.pathname);
-      if (push) history.pushState(null, '', url.pathname + location.hash);
-      here = url.pathname;
-      turn(page);
+      await turn(coming);
     } catch {
       location.assign(address);
+    } finally {
+      link.setAttribute('aria-busy', 'false');
     }
   };
   link.addEventListener('click', (e) => {
@@ -152,6 +164,9 @@ export function language(scene: () => Evening | null): void {
   addEventListener('popstate', () => {
     if (location.pathname !== here) void go(location.href, false);
   });
-  onLanguage(() => setTimeout(ready, 1500));
-  setTimeout(ready, 4000);
+  onLanguage(() => setTimeout(ready, 300));
+  // The other language is four kilobytes; it waits here as soon as this page is all in place.
+  const soon = (): void => void setTimeout(ready, 200);
+  if (document.readyState === 'complete') soon();
+  else addEventListener('load', soon, { once: true });
 }

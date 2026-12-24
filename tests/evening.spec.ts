@@ -258,6 +258,57 @@ test('the tab keeps its icon when the address changes with the language', async 
   expect(await icon()).toBe(before);
 });
 
+test('no address leads out of the site while the language changes', async ({ page, baseURL }) => {
+  // The site lives in a folder, as it does on GitHub: a wrong step up is then a step outside.
+  const [site, folder] = [new URL(baseURL ?? ''), '/somebody/slide-night/'];
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    const { protocol, pathname } = new URL(r.url());
+    if (/^http/.test(protocol) && !pathname.startsWith(folder)) outside.push(pathname);
+  });
+  page.on('response', (r) => void (r.status() >= 400 && outside.push(`${r.status()} ${r.url()}`)));
+  await page.route(`**${folder}**`, async (route) => {
+    const url = new URL(route.request().url());
+    url.pathname = site.pathname + url.pathname.slice(folder.length);
+    await route.fulfill({ response: await route.fetch({ url: url.href }) });
+  });
+  const addresses = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('body [href], body [src], body [srcset]')].map((e) => {
+        const to =
+          e.getAttribute('srcset') ?? e.getAttribute('src') ?? e.getAttribute('href') ?? '';
+        return new URL(to, document.baseURI).pathname;
+      }),
+    );
+  for (const file of ['', 'order.html']) {
+    await page.goto(`${site.origin}${folder}${file}?lang=en`);
+    const html = page.locator('html');
+    await expect(html).toHaveClass(/live|flat|waiting/);
+    const english = await addresses();
+    // Everything is looked at on every frame, the ones between two languages too.
+    await page.evaluate((root) => {
+      const strays = new Set<string>();
+      Object.assign(window, { strays });
+      const look = (): void => {
+        for (const a of document.querySelectorAll('a'))
+          if (!a.pathname.startsWith(root)) strays.add(a.href);
+        requestAnimationFrame(look);
+      };
+      look();
+    }, folder);
+    for (const lang of ['ru', 'en', 'ru', 'en']) {
+      await page.locator('[data-lang]').dblclick();
+      await expect(html).toHaveAttribute('lang', lang);
+    }
+    expect(new URL(page.url()).pathname).toBe(folder + file);
+    expect(await addresses()).toEqual(english);
+    expect(
+      await page.evaluate(() => [...(window as unknown as { strays: string[] }).strays]),
+    ).toEqual([]);
+  }
+  expect(outside).toEqual([]);
+});
+
 test('without a graphics card the evening is a page of photographs', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;

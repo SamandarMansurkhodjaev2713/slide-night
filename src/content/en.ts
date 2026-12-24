@@ -27,7 +27,8 @@ export const en = {
   },
   /** Names in the magazine, and what is written on each mount. */
   inside: {
-    lake: 'It’s warm. Jump in!',
+    look: 'Move sideways to look around.',
+    lake: 'The water’s warm.',
     washing: 'Nobody behind the sheet.',
     snow: 'The stove is still warm.',
   },

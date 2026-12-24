@@ -331,7 +331,7 @@ a {
   transform-origin: 0 50%;
   transition: scale 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-.tool:is([aria-pressed='true'], [aria-expanded='true'], :active)::after {
+.tool:is([aria-pressed='true'], [aria-expanded='true'], [aria-busy='true'], :active)::after {
   scale: 1 1;
 }
 .tool:active {
@@ -571,13 +571,21 @@ html:not(.js) .own :is(.mount, input) {
   visibility: hidden;
   opacity: 0;
 }
+/* The way back is there as soon as we are; the words come when the walk is over. */
 .live.in .slot.on > .there {
   visibility: visible;
   opacity: 1;
-  transition: opacity 0.24s 1.3s;
+  transition: opacity 0.24s 0.2s;
+}
+.live .there p {
+  opacity: 0;
+}
+.live.in .slot.on > .there p {
+  opacity: 1;
+  transition: opacity 0.24s 1s;
 }
 /* Not a word about it until we are through the sheet. */
-.live.in #washing.slot.on > .there {
+.live.in #washing.slot.on > .there p {
   transition-delay: 2.7s;
 }
 /* A finger drawn sideways turns the head; up and down is still the page. */
@@ -606,6 +614,15 @@ html:not(.js) .own :is(.mount, input) {
   text-shadow:
     0 0 2px #000c,
     0 2px 22px #000c;
+}
+.there p span {
+  display: block;
+  margin-top: 0.5em;
+  font:
+    500 clamp(1rem, 0.94rem + 0.25vw, 1.2rem) / 1.35 Overpass,
+    'Road Sign',
+    system-ui,
+    sans-serif;
 }
 /* The dark behind the words is the corner of the room, made a little deeper. */
 .say::before {
@@ -1406,8 +1423,8 @@ html:not(.live) .magazine::backdrop {
     translate: calc(var(--u) * -1%) calc(var(--v) * -1%);
   }
   .slot > .say::before {
-    inset: -70px -100vw -140px;
-    background: linear-gradient(#08050400, #080504d0 34%, #080504f0);
+    inset: -110px -100vw -140px;
+    background: linear-gradient(#08050400, #0805048c 60px, #080504d9 104px, #080504f2 60%);
   }
   .js:not(.flat) .slot[data-deep] {
     height: 200svh;
@@ -1421,8 +1438,8 @@ html:not(.live) .magazine::backdrop {
   }
   .live .there::before {
     mask-image: none;
-    height: 34svh;
-    background: linear-gradient(to top, #070505eb, #070505b8 52%, #07050500);
+    height: 44svh;
+    background: linear-gradient(to top, #070505f0, #070505c7 58%, #07050566 82%, #07050500);
   }
   /* Under the thumb: light, sound, back, next. The words stand on top of it. */
   .remote {
@@ -1444,8 +1461,29 @@ html:not(.live) .magazine::backdrop {
   .js:not(.flat) .say > :last-child {
     margin-bottom: 0;
   }
+  /* The fan stays where it is and the names go by under it; the way out is always in reach. */
   .magazine {
-    padding: 40svh var(--edge) calc(20px + env(safe-area-inset-bottom));
+    padding: 38svh var(--edge) calc(10px + env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+  .magazine[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .magazine ol {
+    flex: 0 1 auto;
+    width: auto;
+    min-height: 0;
+    margin: 0 -10px;
+    padding: 14px 10px 26px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    mask: linear-gradient(#0000, #000 14px calc(100% - 26px), #0000);
+  }
+  .below {
+    flex: none;
+    margin-top: 4px;
   }
   .magazine::backdrop {
     background: linear-gradient(#08050400 26%, #080504e6 44%);

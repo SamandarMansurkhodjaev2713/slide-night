@@ -97,6 +97,9 @@ export class Evening {
       document.fonts.load('700 30px Overpass', 'aбя'),
       document.fonts.load('80px Chango', 'a'),
     ]).catch(() => undefined);
+    // Asked for together with the room, not after it: every slide has at least its small copy from the start.
+    const copies = Promise.all(FILMS.map((f) => film(small(`${o.strings.root}slides/${f}.webp`))));
+    copies.catch(() => undefined);
     const stage = await Stage.create(
       o.canvas,
       o.strings.root,
@@ -106,7 +109,7 @@ export class Evening {
     );
     const evening = new Evening(stage, o);
     evening.resize();
-    await Promise.all(FILMS.map((f) => film(small(`${o.strings.root}slides/${f}.webp`))));
+    await copies;
     await stage.warm(evening.cycle);
     // Not every browser admits that it has no graphics card. Three frames tell.
     let cost = stage.cost(evening.cycle);
@@ -414,17 +417,6 @@ export class Evening {
       t.colorSpace = SRGBColorSpace;
       this.stage.thumb(i, t);
       await new Promise((ok) => setTimeout(ok, 0));
-    }
-  }
-
-  /** The films themselves, the next one first: nobody should ever wait for the post. */
-  async films(): Promise<void> {
-    const here = this.cycle.index;
-    const order = [...DECK.keys()].sort((a, b) => ((a - here + 12) % 12) - ((b - here + 12) % 12));
-    for (const i of order) {
-      const source = this.source(i);
-      if ('url' in source) await film(source.url).catch(() => undefined);
-      if (this.dead) return;
     }
   }
 

@@ -40,7 +40,7 @@ export function yours(scene: () => Evening | null, t: Strings): () => HTMLCanvas
     ] as const) {
       const at = $(q, slot);
       if (!at) continue;
-      at.dataset['was'] ??= at.getAttribute(name) ?? '';
+      at.dataset['was'] ??= new URL(at.getAttribute(name) ?? '', document.baseURI).href;
       at.setAttribute(name, film ?? at.dataset['was']);
       if (!film) delete at.dataset['was'];
     }

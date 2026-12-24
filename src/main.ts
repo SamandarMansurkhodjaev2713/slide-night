@@ -127,7 +127,6 @@ async function projector(): Promise<void> {
   }, 400);
   if (strings.lang !== lang) ready.turnOver(() => undefined);
   path?.sync();
-  setTimeout(() => void evening?.films(), 300);
 }
 
 /**
@@ -173,5 +172,17 @@ if (home)
     const tall = innerWidth / innerHeight <= 0.85;
     new Image().src = `${strings.root}stills/order${tall ? '-tall' : ''}.webp`;
   }, 6000);
-// Words and the photograph first. The room weighs three megabytes and can come in after them.
-requestAnimationFrame(() => setTimeout(() => (able() ? begin() : flat()), 30));
+// Words and the photograph first, all of it. The room weighs three megabytes and comes in after them.
+const seen = async (): Promise<void> => {
+  const image = $<HTMLImageElement>('.hung .still img, .post .still img, .gone .still img');
+  const late = new Promise((ok) => setTimeout(ok, 4000));
+  await Promise.race([late, Promise.all([image?.decode(), document.fonts.ready])]).catch(
+    () => undefined,
+  );
+};
+requestAnimationFrame(() =>
+  setTimeout(() => {
+    if (able()) void seen().then(begin);
+    else flat();
+  }, 30),
+);

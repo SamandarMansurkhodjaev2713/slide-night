@@ -86,7 +86,7 @@ const enter = (t: Content, id: StationId): string =>
 /** Said from inside the slide. Five words are enough there. */
 const there = (t: Content, id: StationId): string =>
   DEEP.includes(id)
-    ? `<div class="there"><p>${t.inside[id as keyof Content['inside']]}</p><button type="button" class="key" data-leave>${t.nav.leave}</button></div>`
+    ? `<div class="there"><p>${t.inside[id as keyof Content['inside']]} <span>${t.inside.look}</span></p><button type="button" class="key" data-leave>${t.nav.leave}</button></div>`
     : '';
 
 function body(t: Content, id: StationId): string {

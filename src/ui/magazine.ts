@@ -10,6 +10,8 @@ export function magazine(scene: () => Evening | null, path: Path | null, machine
   if (!box || !button) return;
   const root = document.documentElement;
   const links = $$<HTMLAnchorElement>('[data-pick]', box);
+  // On an upright screen the names turn under the fan, on a wide one the whole sheet does.
+  const sheets = [box, ...$$('ol', box)];
 
   const mark = (): void => {
     links.forEach((a) => {
@@ -42,24 +44,24 @@ export function magazine(scene: () => Evening | null, path: Path | null, machine
     (e) => {
       if (e.ctrlKey) return;
       e.preventDefault();
-      box.scrollTop += e.deltaY * (e.deltaMode ? 24 : 1);
+      for (const x of sheets) x.scrollTop += e.deltaY * (e.deltaMode ? 24 : 1);
     },
     { passive: false },
   );
   // On a phone it is pushed back down with a finger, the way it came up.
   let from = 0;
+  const top = (): boolean => sheets.every((x) => x.scrollTop <= 0);
   box.addEventListener(
     'touchstart',
     (e) => {
-      from = box.scrollTop > 0 || e.touches.length > 1 ? 0 : (e.touches[0]?.clientY ?? 0);
+      from = !top() || e.touches.length > 1 ? 0 : (e.touches[0]?.clientY ?? 0);
     },
     { passive: true },
   );
   box.addEventListener(
     'touchend',
     (e) => {
-      if (from && (e.changedTouches[0]?.clientY ?? 0) - from > 90 && box.scrollTop <= 0)
-        box.close();
+      if (from && (e.changedTouches[0]?.clientY ?? 0) - from > 90 && top()) box.close();
     },
     { passive: true },
   );
