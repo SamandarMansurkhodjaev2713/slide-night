@@ -156,7 +156,7 @@ export class Machine {
     };
   }
 
-  play(what: 'lift' | 'land' | 'switch' | 'jam'): void {
+  play(what: 'lift' | 'land' | 'switch' | 'jam' | 'wood' | 'grass' | 'snow'): void {
     const { ctx, noise } = this;
     if (!this.on || !ctx || !noise) return;
     const hit = (delay: number, tone: number, q: number, level: number, length: number): void => {
@@ -183,6 +183,17 @@ export class Machine {
         hit(at + 0.09, 1700 * k, 9, 0.2, 0.09);
         hit(at + 0.22, 300, 1.6, 0.6, 0.09);
       }
+    } else if (what === 'snow') {
+      // Dry snow packs in a dozen small breaks, not in one.
+      for (let i = 0; i < 9; i++)
+        hit(i * 0.019 + Math.random() * 0.012, 900 + 260 * i, 2.4, 0.13 - i * 0.009, 0.05);
+      hit(0, 170, 1.2, 0.3, 0.12);
+    } else if (what === 'wood') {
+      hit(0, 190, 5, 0.6, 0.16);
+      hit(0.01, 620, 4, 0.14, 0.05);
+    } else if (what === 'grass') {
+      hit(0, 3200, 0.8, 0.07, 0.2);
+      hit(0.06, 1900, 1, 0.06, 0.16);
     } else if (what === 'lift') {
       hit(0, 760, 3, 0.5, 0.05);
       hit(0.13, 1900, 5, 0.22, 0.03);

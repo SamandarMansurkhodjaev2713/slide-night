@@ -2,7 +2,6 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
-  CanvasTexture,
   GLSL3,
   LinearMipmapLinearFilter,
   Mesh,
@@ -10,11 +9,13 @@ import {
   Points,
   Scene,
   ShaderMaterial,
+  Sphere,
   SRGBColorSpace,
-  Texture,
+  type Texture,
   Vector3,
   type WebGLRenderer,
 } from 'three';
+import { picture } from './bitmap';
 import { BEAM, LIGHT } from './glsl';
 import type { Light } from './light';
 import { type PlaceName, PLACES, type Place as Plan } from './places';
@@ -35,15 +36,16 @@ interface Manifest {
 }
 
 const VERTEX = /* glsl */ `
-uniform vec3 uSeat; uniform vec2 uTan; uniform float uNear, uDeep, uTime, uSway; uniform vec4 uBox;
-in vec2 cell; in float inverse;
+uniform vec3 uSeat; uniform vec2 uTan; uniform float uNear, uDeep, uTime, uSway, uInside; uniform vec4 uBox; uniform vec4 uGrid;
+in float inverse;
 out vec2 vF, vT; out vec3 vQ, vP; out float vFold;
 void main() {
-  vT = cell; vF = uBox.xy + cell * uBox.zw;
+  int across = int(uGrid.x); vec2 cell = vec2(gl_VertexID % across, gl_VertexID / across) / (uGrid.xy - 1.);
+  float near = mix(uGrid.z, uGrid.w, inverse); vT = cell; vF = uBox.xy + cell * uBox.zw;
   vec3 ray = vec3((vF * 2. - 1.) * uTan, -1.);
   // Every point slides along its own ray, from the cloth of the screen to where it really stood.
   // Seen from the photographer's place nothing moves; one step aside and the slide has a depth.
-  vQ = ray / max(mix(uNear, inverse, uDeep), 1e-4); vFold = 0.;
+  vQ = ray / max(mix(uNear, near, uDeep), 1e-4); vFold = 0.;
 #ifdef CLOTH
   float hang = smoothstep(1., .1, cell.y), x = vQ.x;
   float w = sin(x * 2.3 - uTime * 1.55) + .5 * sin(x * 4.9 - uTime * 2.7 + cell.y * 2.) + .32 * sin(x * 1.1 + uTime * .7);
@@ -52,13 +54,23 @@ void main() {
   vQ.z += w * a; vQ.x += .25 * w * a; vFold = s * a;
 #endif
   vP = uSeat + vQ; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+#ifdef GLOW
+  // Light lies on things. It must never slip behind them.
+  gl_Position.z -= .012 * gl_Position.w;
+#endif
+#ifdef NEAR
+  // The same wall, photographed from closer: it covers its coarser self.
+  gl_Position.z -= .004 * gl_Position.w;
+#endif
+  // The room ends at its walls, the sky does not: seen from the room it must not be cut off with them.
+  if (uInside < .5) gl_Position.z = clamp(gl_Position.z, -.999 * gl_Position.w, .999 * gl_Position.w);
 }`;
 
 const FRAGMENT = /* glsl */ `
 ${LIGHT}
 ${BEAM}
 uniform highp mat4 projectionMatrix;
-uniform sampler2D uMap; uniform float uInside, uDeep, uStep, uSway, uGlow; uniform vec3 uWarm;
+uniform sampler2D uMap; uniform float uInside, uDeep, uStep, uSway, uGlow, uGuest; uniform vec4 uWindow; uniform vec3 uWarm;
 in vec2 vF, vT; in vec3 vQ, vP; in float vFold;
 out vec4 frag;
 #ifdef SHADE
@@ -107,11 +119,25 @@ void main() {
 #ifdef GLOW
   c *= uGlow;
 #endif
+#ifdef NEAR
+  // The same stove, already in the picture: only what it lights may flicker.
+  float lit = smoothstep(.08, .5, c.r - c.b); c *= mix(1., uGlow, lit);
+  // Somebody goes past between the lamp and the curtain.
+  vec2 g = (vF - uWindow.xy) / uWindow.zw;
+  if (uGuest > -1. && all(greaterThan(g, vec2(-.02))) && all(lessThan(g, vec2(1.02)))) {
+    vec2 b = vec2((g.x - uGuest) * uWindow.z / uWindow.w * 1.5, g.y);
+    float head = length((b - vec2(.015, .67)) * vec2(1.2, 1.)) - .15, neck = max(abs(b.x) - .06, abs(b.y - .48) - .1);
+    float body = length(vec2(b.x, max(b.y - .235, 0.)) * vec2(1., 1.1)) - .27;
+    float there = smoothstep(.045, -.035, min(min(head, neck), body)) * max(lit, smoothstep(.5, .8, c.r));
+    c *= mix(vec3(1), vec3(.30, .24, .22), there);
+  }
+#endif
   if (uInside < .5) {
     vec2 m = wall.xy - .5; float weave = .955 + .06 * noise(vP.xy * 0. + wall.xy * uRect.zw * 1400.) + .02;
     c *= (1.08 - .62 * dot(m, m)) * weave * hand(wall.xy, 1.2);
   }
-  frag = vec4(c * uWarm * uShutter * uGain, a * smoothstep(0., .16, uDeep));
+  if (a < .004) discard;
+  frag = vec4(c * uWarm * uShutter * uGain, a);
 }`;
 
 /** Snow, midges, seeds: whatever hangs in that particular air. */
@@ -124,7 +150,7 @@ void main() {
   vec3 P = uLow + q * uSize;
   P.x += uCurl * sin(uTime * (.6 + seed.w) + seed.y * 40.); P.z += uCurl * cos(uTime * (.5 + seed.w * .8) + seed.x * 50.);
   vec4 e = viewMatrix * vec4(uSeat + P, 1.); float z = -e.z; gl_Position = projectionMatrix * e;
-  float size = uBig * (.45 + 1.1 * seed.w * seed.w) * uPixel / max(z, .05), coc = uAperture * abs(z - uFocal) / max(z, .05) * uPixel, px = max(size, 1.3) + min(coc, 46.);
+  float size = uBig * (.45 + 1.1 * seed.w * seed.w) * uPixel / max(z, .05), coc = uAperture * abs(z - uFocal) / max(z, .05) * uPixel, px = max(size, 1.3) + min(coc, 30.);
   vec3 k = smoothstep(vec3(0), vec3(.12), q) * smoothstep(vec3(1), vec3(.88), q);
   vA = uDeep * k.x * k.y * k.z * (size * size) / (px * px) * smoothstep(.12, .5, z); vSoft = clamp(coc / px, 0., 1.);
   gl_PointSize = z > .06 ? px : 0.;
@@ -133,29 +159,29 @@ const AIR_FRAGMENT = /* glsl */ `
 uniform vec3 uTint; uniform float uShutter; in float vA, vSoft; out vec4 frag;
 void main() { float r = length(gl_PointCoord - .5) * 2.; frag = vec4(uTint * uShutter * min(vA, 1.) * mix(exp(-r * r * 2.6), smoothstep(1., .8, r) * (.8 + .4 * r), vSoft), 1.); }`;
 
-const decode = async (url: string): Promise<Texture> => {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`place ${answer.status}`);
-  const film = await answer.blob();
-  let t: Texture;
-  try {
-    t = new Texture(
-      await createImageBitmap(film, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }),
-    );
-    t.flipY = false;
-  } catch {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const c = document.createElement('canvas');
-    [c.width, c.height] = [image.width, image.height];
-    c.getContext('2d')?.drawImage(image, 0, 0);
-    t = new CanvasTexture(c);
-  }
-  return t;
-};
-
 const breathe = (): Promise<void> => new Promise((ok) => setTimeout(ok, 24));
+
+const lattices = new Map<string, BufferAttribute>();
+
+/** How the points of a grid are joined; the same for every layer of that size, so it is worked out once. */
+function lattice(w: number, h: number): BufferAttribute {
+  const name = `${w} ${h}`;
+  const known = lattices.get(name);
+  if (known) return known;
+  const index = new Uint16Array((w - 1) * (h - 1) * 6);
+  for (let y = 0, n = 0; y < h - 1; y++)
+    for (let k = y * w; k < y * w + w - 1; k++) {
+      index[n++] = k;
+      index[n++] = k + 1;
+      index[n++] = k + w;
+      index[n++] = k + 1;
+      index[n++] = k + w + 1;
+      index[n++] = k + w;
+    }
+  const made = new BufferAttribute(index, 1);
+  lattices.set(name, made);
+  return made;
+}
 
 /** One slide that can be walked into. */
 export class Place {
@@ -163,6 +189,8 @@ export class Place {
   private readonly shared: Record<string, { value: unknown }>;
   private readonly made: { dispose(): void }[] = [];
   readonly tan: number;
+  /** How many steps have been taken from the photographer's place. */
+  steps = 0;
   private readonly air: Points<BufferGeometry, ShaderMaterial> | null;
   private readonly seat = new Vector3();
   private readonly corner = new Vector3();
@@ -171,6 +199,7 @@ export class Place {
   private readonly from = new Vector3();
   private readonly goal = new Vector3();
   private time = 0;
+  private stood = 0;
 
   private constructor(
     readonly name: PlaceName,
@@ -181,6 +210,7 @@ export class Place {
     maps: readonly Texture[],
     shade: Texture | null,
     motes: number,
+    private readonly upright: boolean,
   ) {
     const own = light.uniforms;
     this.shared = {
@@ -192,6 +222,8 @@ export class Place {
       uInside: { value: 0 },
       uWarm: { value: [1, 0.95, 0.86] },
       uGlow: { value: 1 },
+      uGuest: { value: -9 },
+      uWindow: { value: plan.window ?? [0, 0, 1, 1] },
       uPose: { value: [0, 0] },
       uShade: { value: shade },
       uShadeBox: { value: plan.shade?.box ?? [0, 0, 1, 1] },
@@ -206,27 +238,14 @@ export class Place {
       const how = plan.layers[layer.name];
       if (!map || !how) return;
       const [w, h] = layer.grid;
-      const raw = new Uint16Array(grids, layer.offset, w * h);
-      const inverse = Float32Array.from(
-        raw,
-        (v) => layer.range[0] + (v / 65535) * (layer.range[1] - layer.range[0]),
-      );
-      const cell = new Float32Array(w * h * 2);
-      const index = new Uint32Array((w - 1) * (h - 1) * 6);
-      for (let y = 0, n = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          const k = y * w + x;
-          cell[k * 2] = x / (w - 1);
-          cell[k * 2 + 1] = y / (h - 1);
-          if (x === w - 1 || y === h - 1) continue;
-          index.set([k, k + 1, k + w, k + 1, k + w + 1, k + w], n);
-          n += 6;
-        }
+      // The distances go to the card as they came; the shader knows which point of the grid it is at.
       const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(new Float32Array(w * h * 3), 3));
-      geometry.setAttribute('cell', new BufferAttribute(cell, 2));
-      geometry.setAttribute('inverse', new BufferAttribute(inverse, 1));
-      geometry.setIndex(new BufferAttribute(index, 1));
+      geometry.setAttribute(
+        'inverse',
+        new BufferAttribute(new Uint16Array(grids, layer.offset, w * h), 1, true),
+      );
+      geometry.setIndex(lattice(w, h));
+      geometry.boundingSphere = new Sphere();
       const defines: Record<string, string> = {};
       if (how.kind) defines[how.kind] = '';
       if (how.shade && shade) defines['SHADE'] = '';
@@ -242,6 +261,7 @@ export class Place {
           ...this.shared,
           uMap: { value: map },
           uBox: { value: layer.box },
+          uGrid: { value: [w, h, ...layer.range] },
           uSway: { value: how.sway ?? 0 },
           uStep: { value: 2e-5 * (i + 1) },
         },
@@ -322,14 +342,14 @@ export class Place {
     };
     const maps: Texture[] = [];
     for (const layer of manifest.layers)
-      maps.push(await finish(await decode(`${at}/${layer.name}.webp`)));
+      maps.push(await finish(await picture(`${at}/${layer.name}.webp`)));
     let shade: Texture | null = null;
     if (plan.shade) {
-      shade = await decode(`${root}places/${name}/shade.webp`);
+      shade = await picture(`${root}places/${name}/shade.webp`);
       shade.needsUpdate = true;
       renderer.initTexture(shade);
     }
-    return new Place(name, plan, light, manifest, grids, maps, shade, small ? 0.5 : 1);
+    return new Place(name, plan, light, manifest, grids, maps, shade, small ? 0.5 : 1, upright);
   }
 
   /** Where the photographer stood, if the wall were the picture. `cut` is the part of the film on the screen. */
@@ -355,6 +375,14 @@ export class Place {
     return true;
   }
 
+  get pace(): number {
+    return this.plan.pace ?? 1;
+  }
+
+  get ground(): Plan['ground'] {
+    return this.plan.ground;
+  }
+
   update(dt: number, deep: number, inside: boolean, warm: readonly number[], lens: Lens): void {
     this.time += dt;
     const { shared, plan } = this;
@@ -364,13 +392,21 @@ export class Place {
     };
     put('uDeep', deep);
     put('uInside', inside ? 1 : 0);
-    put('uWarm', warm);
+    // The projector's lamp is behind us now: out here it is as light as it was that evening.
+    const day = 1 + ((plan.light ?? 1) - 1) * Math.max(0, (deep - 0.3) / 0.7);
+    put(
+      'uWarm',
+      warm.map((k) => k * day),
+    );
     const t = this.time;
     // A stove, not a bulb: slow swell, small quick licks on top of it.
     put(
       'uGlow',
       1 + 0.13 * Math.sin(t * 1.7) + 0.09 * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 13.1),
     );
+    // Once shortly before one gets to the window, and again whenever one has nearly stopped waiting for it.
+    this.stood = deep > 0.3 && inside ? this.stood + dt : 0;
+    put('uGuest', plan.window ? -0.6 + 0.62 * ((((this.stood - 2.1) % 13) + 13) % 13) : -9);
     if (plan.shade) {
       const beat = plan.shade.pose(t);
       put('uPose', [Math.floor(beat), beat - Math.floor(beat)]);
@@ -380,12 +416,13 @@ export class Place {
     const u = this.air.material.uniforms;
     if (u['uPixel']) u['uPixel'].value = lens.pixel;
     if (u['uFocal']) u['uFocal'].value = lens.focal;
-    if (u['uAperture']) u['uAperture'].value = lens.aperture;
+    if (u['uAperture']) u['uAperture'].value = lens.aperture * (plan.air?.soft ?? 1);
   }
 
   /** Where one has got to, k of the way in, and what one is looking at from there. */
   walk(k: number): Stand {
-    const { way, stride } = this.plan;
+    const { stride } = this.plan;
+    const way = (this.upright && this.plan.tall) || this.plan.way;
     const x = Math.min(1, Math.max(0, k)) * (way.length - 1);
     const i = Math.min(way.length - 2, Math.floor(x));
     const f = x - i;
@@ -404,17 +441,23 @@ export class Place {
       return out;
     };
     const gone = curve(a.at[2], b.at[2], c.at[2], d.at[2]);
+    this.steps = Math.floor(gone / stride + 0.25);
     const bob = 0.016 * Math.sin((gone / stride) * Math.PI * 2) * Math.min(1, gone);
     return {
       eye: lay(this.from, 'at', bob),
       at: lay(this.goal, 'look', bob * 0.6),
       focal: b.focal + (c.focal - b.focal) * f,
-      aperture: b.aperture + (c.aperture - b.aperture) * f,
+      // A phone has fewer samples for the blur, so it asks for less of it.
+      aperture: (b.aperture + (c.aperture - b.aperture) * f) * (this.upright ? 0.55 : 1),
     };
   }
 
   dispose(): void {
-    for (const x of this.made) x.dispose();
+    for (const x of this.made) {
+      // The lattice is shared with other places, so it is let go of first.
+      if (x instanceof BufferGeometry) x.setIndex(null);
+      x.dispose();
+    }
   }
 }
 

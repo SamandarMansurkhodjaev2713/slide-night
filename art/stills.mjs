@@ -26,17 +26,17 @@ for (const [suffix, width, height] of [
   ['', 1440, 900],
   ['-tall', 780, 1170],
 ]) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, locale: 'en-US' });
   const open = async (path) => {
     await page.goto(base + path);
     await page.waitForSelector('html.live', { timeout: 60_000 });
     await page.addStyleTag({ content: CLEAN });
   };
-  const shoot = async (name, wait) => {
+  const shoot = async (name, wait, folder = '') => {
     if (only.length && !only.includes(name)) return;
     await page.waitForTimeout(wait);
     const png = await page.screenshot({ type: 'png' });
-    writeFileSync(`public/stills/${name}${suffix}.webp`, await webp(png, 0.72), 'base64');
+    writeFileSync(`public/stills/${folder}${name}${suffix}.webp`, await webp(png, 0.72), 'base64');
   };
   await open('');
   for (const id of await page.$$eval('.slot', (s) => s.map((x) => x.id))) {
@@ -45,7 +45,7 @@ for (const [suffix, width, height] of [
       const e = document.getElementById(x);
       scrollTo({ top: e.getBoundingClientRect().top + scrollY + 2, behavior: 'instant' });
     }, id);
-    await shoot(id, id === 'cat' ? 6500 : 3500);
+    await shoot(id, { cat: 6500, lights: 6000 }[id] ?? 3500);
   }
   if (!only.length || only.includes('order')) {
     await open('order.html');
@@ -55,10 +55,20 @@ for (const [suffix, width, height] of [
     await open('404.html');
     await shoot('lost', 7000);
   }
+  // Two of them have words in the picture.
+  await open('ru/');
+  for (const id of ['tent', 'yours']) {
+    if (only.length && !only.includes(id)) continue;
+    await page.evaluate((x) => {
+      const e = document.getElementById(x);
+      scrollTo({ top: e.getBoundingClientRect().top + scrollY + 2, behavior: 'instant' });
+    }, id);
+    await shoot(id, 3500, 'ru/');
+  }
   await page.close();
 }
 if (!only.length || only.includes('cover')) {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, locale: 'en-US' });
   await page.goto(base);
   await page.waitForSelector('html.live', { timeout: 60_000 });
   await page.addStyleTag({ content: CLEAN });

@@ -133,7 +133,7 @@ export const WIDE: Record<Names, Shot> = {
     aperture: 0.005,
     push: [-0.08, 0, 0.1],
     air: 0.3,
-    exposure: 0.92,
+    exposure: 1.2,
   },
   snow: {
     eye: [1.1, 1.5, 2.55],
@@ -295,7 +295,7 @@ export const TALL: Record<Names, Shot> = {
     aperture: 0.004,
     push: [-0.04, 0, 0.08],
     air: 0.3,
-    exposure: 0.92,
+    exposure: 1.2,
   },
   snow: {
     eye: [0.25, 1.28, 2.2],

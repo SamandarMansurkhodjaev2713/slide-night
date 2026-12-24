@@ -36,7 +36,8 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
   const into = (i: number): void => {
     const top = tops[i] ?? 0;
     const end = (tops[i + 1] ?? top) - top;
-    scrollTo({ top: top + end * 0.76 - tall / 2, behavior: 'smooth' });
+    // Everything on the screen is pinned, so the page itself may jump: the walk is what is seen.
+    scrollTo({ top: top + end * 0.76 - tall / 2, behavior: 'instant' });
   };
   const to = (i: number, now = false): void => {
     if (!slots[i]) return;
@@ -97,7 +98,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     addEventListener('keydown', (k) => {
       if (k.metaKey || k.ctrlKey || k.altKey || $('dialog[open]')) return;
       if ((k.target as Element).closest('input, select, textarea')) return;
-      if (k.key === 'Escape' && root.classList.contains('in')) return to(current());
+      if (k.key === 'Escape' && root.classList.contains('in')) return to(current(), true);
       const step = k.key === 'ArrowRight' ? 1 : k.key === 'ArrowLeft' ? -1 : 0;
       if (!step) return;
       k.preventDefault();
@@ -113,7 +114,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
       });
 
     for (const b of $$('[data-enter]')) b.addEventListener('click', () => into(current()));
-    for (const b of $$('[data-leave]')) b.addEventListener('click', () => to(current()));
+    for (const b of $$('[data-leave]')) b.addEventListener('click', () => to(current(), true));
 
     const wipe = $<HTMLInputElement>('#wipe');
     const clean = (): void => {
@@ -124,24 +125,33 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     wipe?.addEventListener('input', clean);
     onLanguage(clean);
     clean();
-    hand(scene, machine);
+    hand(scene, machine, () => into(current()));
   };
   show(current());
   return { current, show, attach, to };
 }
 
-/** The pointer is a hand in the beam. A press on empty air folds it into the next animal. */
-function hand(scene: () => Evening | null, machine: Machine): void {
-  const at = (e: PointerEvent): [number, number] => [
+/** The pointer is a hand in the beam. A press on empty air folds it into the next animal, a press on the picture goes in. */
+function hand(scene: () => Evening | null, machine: Machine, into: () => void): void {
+  const root = document.documentElement;
+  const at = (e: MouseEvent): [number, number] => [
     (e.clientX / innerWidth) * 2 - 1,
     1 - (e.clientY / innerHeight) * 2,
   ];
   const busy = (e: Event): boolean =>
-    document.documentElement.classList.contains('in') ||
+    root.classList.contains('in') ||
     !!(e.target as Element).closest('a, button, input, label, summary, details, dialog, .say');
-  addEventListener('pointermove', (e) => scene()?.point(...at(e), !busy(e) && !$('dialog[open]')), {
-    passive: true,
-  });
+  /** The picture on the wall is a door, when there is something behind it. */
+  const door = (e: MouseEvent): boolean =>
+    !busy(e) && !$('dialog[open]') && !!scene()?.door(...at(e));
+  addEventListener(
+    'pointermove',
+    (e) => {
+      scene()?.point(...at(e), !busy(e) && !$('dialog[open]'));
+      if (e.pointerType === 'mouse') root.classList.toggle('door', door(e));
+    },
+    { passive: true },
+  );
   document.documentElement.addEventListener('pointerleave', () => scene()?.point(0, 0, false));
   addEventListener('pointerup', (e) => {
     if (e.pointerType !== 'mouse') scene()?.point(0, 0, false);
@@ -152,6 +162,10 @@ function hand(scene: () => Evening | null, machine: Machine): void {
   });
   addEventListener('click', (e) => {
     if (busy(e) || $('dialog[open]')) return;
+    if (door(e)) {
+      root.classList.remove('door');
+      return into();
+    }
     scene()?.fold();
     machine.play('switch');
   });

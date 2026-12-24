@@ -97,6 +97,14 @@ export class View {
     this.eye.y += y;
   }
 
+  /** Turn the head: x radians to the right, y up. */
+  turn(x: number, y: number): void {
+    const far = this.at.distanceTo(this.eye);
+    this.side.subVectors(this.at, this.eye).cross(UP).normalize();
+    this.at.addScaledVector(this.side, x * far);
+    this.at.y += y * far;
+  }
+
   apply(
     camera: PerspectiveCamera,
     aspect: number,

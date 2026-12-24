@@ -42,6 +42,20 @@ export function mountGeometry(): BufferGeometry {
   return g;
 }
 
+let sheet: HTMLCanvasElement | null = null;
+/** Flecks in the cardboard, scattered once. */
+function board(): HTMLCanvasElement {
+  if (sheet) return sheet;
+  sheet = document.createElement('canvas');
+  sheet.width = sheet.height = 512;
+  const g = sheet.getContext('2d');
+  for (let i = 0; g && i < 900; i++) {
+    g.fillStyle = `rgba(${i % 2 ? '120,96,60' : '255,250,238'},${Math.random() * 0.09})`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 7, 1);
+  }
+  return sheet;
+}
+
 /** What somebody wrote on it: a number, a stamped date, a caption in pencil. */
 export function mountPrint(number: string, stamp: string, note: string, size = 512): CanvasTexture {
   const c = document.createElement('canvas');
@@ -51,10 +65,15 @@ export function mountPrint(number: string, stamp: string, note: string, size = 5
     g.scale(size / 512, size / 512);
     g.fillStyle = '#e4dcc9';
     g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 900; i++) {
-      g.fillStyle = `rgba(${i % 2 ? '120,96,60' : '255,250,238'},${Math.random() * 0.09})`;
-      g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 7, 1);
-    }
+    // Every mount is cut from the same sheet of board, each a little further along.
+    const [x, y] = [-Math.random() * 512, -Math.random() * 512];
+    for (const [dx, dy] of [
+      [0, 0],
+      [512, 0],
+      [0, 512],
+      [512, 512],
+    ] as const)
+      g.drawImage(board(), x + dx, y + dy);
     g.textBaseline = 'middle';
     g.fillStyle = 'rgba(176,38,28,.82)';
     g.font = '700 34px Overpass, sans-serif';

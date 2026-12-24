@@ -15,8 +15,12 @@ interface Context {
 const quote = (s: string): string => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 const mount = (href: string, text: string, rest = ''): string =>
   `<a class="mount" href="${href}"${rest}><span>${text}</span></a>`;
-const still = ({ root }: Context, name: string, alt: string): string =>
-  `<picture class="still"><source media="(max-aspect-ratio: 17/20)" srcset="${root}stills/${name}-tall.webp"><img src="${root}stills/${name}.webp" alt="${quote(alt)}" width="1440" height="900" loading="lazy" decoding="async"></picture>`;
+/** Two photographs have words in them, so there are two of each. */
+const WORDY = ['tent', 'yours'];
+const still = ({ root, t }: Context, name: string, alt: string): string => {
+  const at = `${root}stills/${t.lang === 'ru' && WORDY.includes(name) ? 'ru/' : ''}${name}`;
+  return `<picture class="still"><source media="(max-aspect-ratio: 17/20)" srcset="${at}-tall.webp"><img src="${at}.webp" alt="${quote(alt)}" width="1440" height="900" loading="lazy" decoding="async"></picture>`;
+};
 
 const language = ({ t, page }: Context): string => {
   const ru = t.lang === 'ru';
@@ -29,8 +33,8 @@ function header(c: Context): string {
   const { t, page } = c;
   const home = page === 'home';
   const link = (id: string): string => `${home ? '' : './'}#${id}`;
-  return `<a class="skip" href="order.html">${t.nav.skip}</a>
-<header class="top">
+  return `<header class="top">
+<a class="skip" href="order.html">${t.nav.skip}</a>
 <a class="word" href="${home ? '#title' : './'}">Slide Night</a>
 <div class="tools">
 <button type="button" class="tool" data-menu aria-haspopup="dialog" aria-expanded="false">${t.nav.menu}</button>
@@ -101,7 +105,7 @@ function body(t: Content, id: StationId): string {
 const home = (c: Context): string => `<main id="evening">
 ${DECK.map((s, i) => `<section class="slot" id="${s.id}" data-i="${i}"${DEEP.includes(s.id) ? ' data-deep' : ''}>${still(c, s.id, c.t[s.id].alt)}<div class="say say-${s.id}">${body(c.t, s.id)}</div>${there(c.t, s.id)}</section>`).join('\n')}
 </main>
-<div class="remote" role="group" aria-label="${c.t.nav.remote}"><button type="button" data-step="-1" aria-label="${c.t.nav.back}"><i></i></button><button type="button" data-step="1" aria-label="${c.t.nav.next}"><i></i></button></div>`;
+<nav class="remote" aria-label="${c.t.nav.remote}"><button type="button" data-step="-1" aria-label="${c.t.nav.back}"><i></i></button><button type="button" data-step="1" aria-label="${c.t.nav.next}"><i></i></button></nav>`;
 
 function order(c: Context): string {
   const f = c.t.order;

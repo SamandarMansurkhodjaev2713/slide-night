@@ -137,7 +137,8 @@ void main() {
 #ifdef NAP
   // Ribbed velvet, brushed one way by everybody who ever got up from it.
   float brushed = noise(vO.xz * 5. + vO.y * 4.) * .6 + noise(vO.zy * 13. + vO.x * 9.) * .4;
-  float rib = sin(vT.x * 1500.), fine = smoothstep(2.6, .7, length(cameraPosition - vP));
+  // A rib narrower than three pixels would draw rings that are not there.
+  float turn = vT.x * 1500., rib = sin(turn), fine = smoothstep(2.6, .7, length(cameraPosition - vP)) * smoothstep(2.1, 1., fwidth(turn));
   albedo *= .70 + .62 * brushed; h += rib * .00045 * fine; albedo *= 1. + .16 * rib * fine;
 #endif
 #ifdef BANDS

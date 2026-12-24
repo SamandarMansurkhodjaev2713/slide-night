@@ -29,6 +29,8 @@ export function magazine(scene: () => Evening | null, path: Path | null): void {
     root.classList.remove('picking');
     button.setAttribute('aria-expanded', 'false');
     scene()?.openMenu(false);
+    // The browser gives focus back while the header is still hidden, so it has to be given again.
+    button.focus({ preventScroll: true });
   });
   $('[data-close]', box)?.addEventListener('click', () => box.close());
   // The slides themselves can be pointed at, not only their names.

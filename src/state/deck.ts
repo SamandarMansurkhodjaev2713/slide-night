@@ -25,7 +25,7 @@ export const DECK = [
 ] as const satisfies readonly Station[];
 
 /** Slides that can be walked into: their layers are in public/places. */
-export const DEEP: readonly string[] = [];
+export const DEEP: readonly string[] = ['lake', 'washing', 'snow'];
 
 export type StationId = (typeof DECK)[number]['id'];
 export const indexOf = (id: string): number => DECK.findIndex((s) => s.id === id);

@@ -187,7 +187,7 @@ export function drawCard(card: Card, text: string, upright: boolean): HTMLCanvas
     g.textAlign = 'center';
     letters(g, text, w / 2, h / 2 + s * 0.36, '#ffe9b8');
   } else if (card === 'ask') {
-    g.fillStyle = '#1f6f78';
+    g.fillStyle = '#3a9a9c';
     g.fillRect(0, 0, w, h);
     paper(g, w, h);
     g.font = `${h * 0.8}px ${FACE}`;
@@ -254,14 +254,23 @@ export class SlideBox {
   private async make(source: Source): Promise<Slide> {
     let image: ImageBitmap | HTMLImageElement | HTMLCanvasElement;
     let focal = 0.5;
+    // Its light on the room is read from the small copy: reading back a big one stops the page.
+    let small: ImageBitmap | HTMLImageElement | null = null;
+    let part: Slide['crop'] | null = null;
     if ('url' in source) {
       focal = source.focal;
       // An upright screen shows less than half of the film; only that half is kept.
       const wide = FILM[1] * (2 / 3);
       const x = Math.round(Math.min(FILM[0] - wide, Math.max(0, focal * FILM[0] - wide / 2)));
       const cut = this.upright && !source.whole;
-      image = await decode(source.url, cut ? [x, 0, Math.round(wide), FILM[1]] : null);
-      if (cut && 'close' in image) focal = 0.5;
+      [image, small] = await Promise.all([
+        decode(source.url, cut ? [x, 0, Math.round(wide), FILM[1]] : null),
+        decode(source.url.replace('slides/', 'slides/small/'), null).catch(() => null),
+      ]);
+      if (cut && 'close' in image) {
+        focal = 0.5;
+        part = [x / FILM[0], 0, wide / FILM[0], 1];
+      }
     } else if ('card' in source) {
       await Promise.all([
         document.fonts.load('80px Chango', 'Slide'),
@@ -287,8 +296,11 @@ export class SlideBox {
     const upended = 'close' in image;
     texture.flipY = !upended;
     this.renderer.initTexture(texture);
-    const light = measure(image, size, crop, 'aged' in source && !!source.aged, upended);
-    if ('close' in image) image.close();
+    const aged = 'aged' in source && !!source.aged;
+    const light = small
+      ? measure(small, [small.width, small.height], part ?? crop, aged, 'close' in small)
+      : measure(image, size, crop, aged, upended);
+    for (const i of [image, small]) if (i && 'close' in i) i.close();
     return { texture, crop, ...light };
   }
 

@@ -21,6 +21,8 @@ Node 22 or newer. The Blender scene needs Git LFS.
 
 ## What to try
 
+- Step inside slides 2, 4 and 11: a button, or just go on scrolling. Drag to look round.
+- Look closely at the last slide. It was taken tonight.
 - Put a photo of your own in the gate (slide 8). It lights the room, and it never leaves the browser.
 - Put your hand in the beam: move the pointer over the picture.
 - Open the magazine and run along the fan.
@@ -50,4 +52,4 @@ Without WebGL or without JavaScript the same page is an article with photographs
 
 ## Measurements
 
-@@MEASURED@@
+Not measured on this version yet. The numbers go here together with the next measured release.

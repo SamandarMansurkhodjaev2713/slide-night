@@ -1,6 +1,6 @@
 import {
-  CanvasTexture,
   Color,
+  LinearMipmapLinearFilter,
   Mesh,
   PerspectiveCamera,
   Plane,
@@ -16,6 +16,7 @@ import {
 } from 'three';
 import type { Cycle } from '../motion/cycle';
 import { Beam } from './beam';
+import { picture } from './bitmap';
 import { Fur } from './fur';
 import { Gate } from './gate';
 import { Hand } from './hand';
@@ -35,13 +36,6 @@ import { Glide, smooth, View } from './view';
 const RECT = { wide: [0, 1.42, 1.05, 0.7], tall: [0, 1.4, 0.55, 0.825] } as const;
 /** Light per unit of picture: the bake used 10 W lamps, 6.5 W/sr/m2 each; the rest is the eye getting used to the dark. */
 const ADAPTED = 6.6 / 6.5;
-
-const half = (image: HTMLImageElement): HTMLCanvasElement => {
-  const c = document.createElement('canvas');
-  c.width = c.height = image.width / 2;
-  c.getContext('2d')?.drawImage(image, 0, 0, c.width, c.height);
-  return c;
-};
 
 /** Near and far, metres: inside the projector, in the room, out in the open. */
 const RANGE = { gate: [0.004, 2], room: [0.03, 14], place: [0.1, 900] } as const;
@@ -90,6 +84,9 @@ export class Stage {
   arrive = 1;
   /** The drum has been asked to show what is in it. */
   open = false;
+  /** A foot comes down on something. */
+  footfall: ((ground: 'wood' | 'grass' | 'snow') => void) | null = null;
+  private steps = 0;
   /** Where the page wants us: 0 in the room, 1 all the way inside the slide. */
   wish = 0;
   private readonly depth = new Glide();
@@ -174,31 +171,38 @@ export class Stage {
       powerPreference: 'high-performance',
     });
     renderer.autoClear = true;
+    // Asking the driver what it thinks of a shader stops everything until it has finished thinking.
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
     renderer.setPixelRatio(1);
     renderer.setClearColor(new Color(0.0015, 0.0016, 0.0022));
     const loader = new TextureLoader();
+    // Unpacked elsewhere, carried in one at a time: the words on the page must not wait for the furniture.
+    let door = Promise.resolve();
+    const carry = (t: Texture): Promise<Texture> => {
+      t.needsUpdate = true;
+      const mine = door.then(async () => {
+        await new Promise((ok) => setTimeout(ok, 8));
+        renderer.initTexture(t);
+      });
+      door = mine;
+      return mine.then(() => t);
+    };
+    // A phone gets the same light at half the size: it is smooth, nobody will miss it.
+    const paint = `${root}room/${small ? 'small/' : ''}`;
     const tile = async (name: string, colour: boolean): Promise<Texture> => {
-      const whole = await loader.loadAsync(`${root}room/tex-${name}.webp`);
-      const t = small ? new CanvasTexture(half(whole.image as HTMLImageElement)) : whole;
+      const t = await picture(`${paint}tex-${name}.webp`);
       t.wrapS = t.wrapT = RepeatWrapping;
+      t.minFilter = LinearMipmapLinearFilter;
       t.anisotropy = small ? 4 : 8;
       if (colour) t.colorSpace = SRGBColorSpace;
-      return t;
+      return carry(t);
     };
     const lightmap = async (name: string): Promise<Texture> => {
-      const image = new Image();
-      image.src = `${root}room/lm-${name}.webp`;
-      await image.decode();
-      // A phone gets the same light at half the size: it is smooth, nobody will miss it.
-      const c = small ? half(image) : image;
-      const t = new Texture(c);
-      // glTF counts V from the top.
-      t.flipY = false;
+      // glTF counts V from the top, so nothing is turned over.
+      const t = await picture(`${paint}lm-${name}.webp`, false);
       t.generateMipmaps = false;
       t.minFilter = t.magFilter;
-      t.needsUpdate = true;
-      renderer.initTexture(t);
-      return t;
+      return carry(t);
     };
     const names = ['room-a', 'room-b', 'room-c', 'near-a', 'near-b', 'near-c'];
     // What hangs on the wall was taken by the same person, a second late.
@@ -343,7 +347,11 @@ export class Stage {
         await renderer.compileAsync(place.scene, camera, room);
         return place;
       })
-      .catch(() => null);
+      .catch((e: unknown) => {
+        // The slide stays a picture on the wall; everything else goes on.
+        console.warn(`No way into ${name}:`, e);
+        return null;
+      });
     this.places.set(name, coming);
     return coming;
   }
@@ -398,6 +406,15 @@ export class Stage {
     this.screen.set('uAged', slide.faded ? 1 : 0);
   }
 
+  /** True over the picture, once the place behind it has been fetched. */
+  door(x: number, y: number): boolean {
+    if (!this.place || this.still || this.wish > 0 || this.open) return false;
+    this.aim.setFromCamera(this.tip.set(x, y), this.camera);
+    const hit = this.aim.ray.intersectPlane(this.wall, this.hit);
+    const r = this.light.rect();
+    return !!hit && Math.abs(hit.x - r.x) < r.z && Math.abs(hit.y - r.y) < r.w;
+  }
+
   /** Pointer in -1..1. The hand follows it down the beam. */
   point(x: number, y: number, hand: boolean): void {
     this.pointer.x = x;
@@ -449,7 +466,8 @@ export class Stage {
     this.menu.step(this.open ? 1 : 0, this.still ? 1000 : this.open ? 10 : 14, dt);
     // The magazine opens from the room, so whoever is inside a slide is brought back out of it first.
     const wish = this.place && !this.open && !cycle.jammed ? this.wish : 0;
-    if (this.depth.value < wish || cycle.steady) this.depth.step(wish, wish ? 1.4 : 2.6, dt);
+    if (this.depth.value < wish || cycle.steady)
+      this.depth.step(wish, wish ? 1.4 * (this.place?.pace ?? 1) : 2.6, dt);
     const lamp = this.lamp;
     this.glow = this.still ? this.bulb : ease(this.glow, this.bulb, this.bulb ? 13 : 8, dt);
     // Filament colour follows its heat.
@@ -522,7 +540,8 @@ export class Stage {
     const deep = this.depth.value;
     if (place) {
       place.scene.visible = deep > 0.002;
-      this.indoors = deep > 0.3 && place.covers(camera);
+      // From the photographer's place the picture fills the view; past it there is no wall to be seen.
+      this.indoors = deep > 0.42 || (deep > 0.3 && place.covers(camera));
       this.lens.pixel = pixel * this.part;
       this.lens.focal = view.focal;
       this.lens.aperture = view.aperture;
@@ -568,7 +587,9 @@ export class Stage {
     if (place && deep > 0) {
       const k = smooth(deep / 0.42);
       const on = Math.max(0, (deep - 0.36) / 0.64);
-      const to = place.walk(on * on * (3 - 2 * on));
+      const to = place.walk(on);
+      if (place.steps !== this.steps && this.depth.value < 1) this.footfall?.(place.ground);
+      this.steps = place.steps;
       const r = light.rect();
       // In front of the wall the eye rests on the cloth; behind it, on whatever stands there.
       if (!this.indoors) to.focal = Math.abs(to.eye.z + 2.55);
@@ -576,7 +597,10 @@ export class Stage {
       const tan = place.tan * Math.min(1, r.z / r.w / aspect) * 0.965;
       view.step(to, tan, k);
       reference += (aspect - reference) * k;
-      reach += (0.17 - reach) * ramp(deep, 0.4, 0.8);
+      const there = ramp(deep, 0.4, 0.8);
+      reach += (0.3 - reach) * there;
+      // Out there one looks round, and does not only shift from foot to foot.
+      view.turn(this.look.x * 0.08 * there, this.look.y * 0.05 * there);
     }
     const sway = this.still ? 0 : Math.sin(this.time * 0.37) * (inside ? 0.0002 : 0.004);
     // Close to the drum the same nod of the head must not become a lurch.

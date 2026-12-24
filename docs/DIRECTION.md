@@ -29,6 +29,10 @@
 
 One slide jams. The mount hangs in the gate, the lamp keeps burning, and the picture has time to become a place: the camera walks up to the screen, through it, and stands where whoever took it stood. There is wind, there is snow in the air, the window is lit, and there is nobody there either. Then the cam lets go, a click, and it is the dark room again.
 
+- **Snow.** Eleven metres over crunching snow to the lit window. The stove is still warm.
+- **Washing.** Somebody's shadow waves on a sheet. We walk through the sheet, and there is only the meadow.
+- **Lake.** To the end of the jetty, past the shoes, towards the two heads in the sun.
+
 Only the slides that have been rendered in depth do this. A flat photograph with a false zoom would say that memory is a trick; it is not used.
 
 The twelfth slide is this room. It is photographed from the hall in the black between two slides, with the hour in its corner and the last picture still on the wall. If the visitor has put in a photo, that is the one on the wall.

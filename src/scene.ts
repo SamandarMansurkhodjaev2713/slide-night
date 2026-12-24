@@ -83,6 +83,7 @@ export class Evening {
       o.still,
     );
     stage.still = o.still;
+    stage.footfall = (ground) => o.machine.play(ground);
   }
 
   static async open(o: Options): Promise<Evening> {
@@ -397,6 +398,11 @@ export class Evening {
   point(x: number, y: number, hand: boolean): void {
     this.stage.point(x, y, hand);
     this.wake(700);
+  }
+
+  /** Is this a point of a picture that can be walked into? */
+  door(x: number, y: number): boolean {
+    return this.stage.door(x, y);
   }
 
   fold(): void {

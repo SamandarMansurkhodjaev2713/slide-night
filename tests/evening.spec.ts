@@ -46,6 +46,30 @@ test('the last slide was taken tonight: dark first, then the lamp', async ({ pag
   await expect(lamp).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
 });
 
+test('one can step into a slide and come back', async ({ page }) => {
+  await live(page);
+  await reach(page, 'snow');
+  await expect(page.locator('#snow')).toHaveClass(/on/);
+  const enter = page.locator('#snow [data-enter]');
+  await expect(enter).toBeVisible();
+  // The place is carried in while the slide is being looked at.
+  await page.waitForLoadState('networkidle');
+  await enter.click();
+  await expect(page.locator('html')).toHaveClass(/(^| )in( |$)/, { timeout: 15_000 });
+  await expect(page.locator('#snow [data-leave]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).not.toHaveClass(/(^| )in( |$)/, { timeout: 15_000 });
+  await expect(enter).toBeVisible();
+  // The picture on the wall is the same door.
+  const { width, height } = page.viewportSize() ?? { width: 1440, height: 900 };
+  await page.waitForTimeout(1500);
+  await page.mouse.click(
+    width * (width > height ? 0.57 : 0.5),
+    height * (width > height ? 0.42 : 0.35),
+  );
+  await expect(page.locator('html')).toHaveClass(/(^| )in( |$)/, { timeout: 15_000 });
+});
+
 test('the sum follows the ruler and is still there on the order page', async ({ page }) => {
   await live(page);
   await reach(page, 'price');

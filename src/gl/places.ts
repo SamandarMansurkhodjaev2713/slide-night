@@ -17,7 +17,7 @@ export interface Place {
     Record<
       string,
       {
-        readonly kind?: 'WATER' | 'CLOTH' | 'BRANCH' | 'GRASS' | 'GLOW';
+        readonly kind?: 'WATER' | 'CLOTH' | 'BRANCH' | 'GRASS' | 'GLOW' | 'NEAR';
         readonly sway?: number;
         readonly shade?: boolean;
       }
@@ -31,6 +31,8 @@ export interface Place {
     readonly drift: V3;
     readonly curl: number;
     readonly big: number;
+    /** How much further out of focus it may be than the things that stand there. */
+    readonly soft?: number;
     readonly tint: V3;
   };
   /** A shadow that moves: eight poses in one picture, and where they fall on the film. */
@@ -38,8 +40,18 @@ export interface Place {
     readonly box: readonly [number, number, number, number];
     readonly pose: (seconds: number) => number;
   };
+  /** A window somebody's shadow crosses while one stands there, on the film. */
+  readonly window?: readonly [number, number, number, number];
   /** Evenly spaced along the way in. The first one is the photographer's own place. */
   readonly way: readonly [Step, ...Step[]];
+  /** The same way for an upright screen, which sees less to the sides and has to stop sooner. */
+  readonly tall?: readonly [Step, ...Step[]];
+  /** How much brighter it is there than on the cloth of the screen. */
+  readonly light?: number;
+  /** Below 1 for a long way. */
+  readonly pace?: number;
+  /** What is underfoot, for the ear. */
+  readonly ground: 'wood' | 'grass' | 'snow';
   /** Length of a stride; the head goes up and down with it. */
   readonly stride: number;
 }
@@ -69,10 +81,12 @@ export const PLACES: Record<PlaceName, Place> = {
       tint: [2.2, 1.35, 0.55],
     },
     way: [
-      { at: [0, 0, 0], look: [-0.6, -1.0, 6], focal: 4.2, aperture: 0.012 },
-      { at: [-0.12, -0.03, 1.5], look: [-0.7, -0.8, 7], focal: 4, aperture: 0.014 },
-      { at: [-0.3, -0.05, 2.9], look: [-0.7, -0.35, 10], focal: 9, aperture: 0.016 },
+      { at: [0, 0, 0], look: [0.2, -1.0, 6], focal: 5, aperture: 0.004 },
+      { at: [0.16, -0.03, 0.95], look: [0.45, -0.95, 7], focal: 7, aperture: 0.004 },
+      { at: [0.36, -0.04, 1.75], look: [0.65, -1.15, 9], focal: 9, aperture: 0.0028 },
     ],
+    ground: 'wood',
+    light: 1.2,
     stride: 0.72,
   },
   washing: {
@@ -87,21 +101,24 @@ export const PLACES: Record<PlaceName, Place> = {
       grass: { kind: 'GRASS', sway: 0.0012 },
     },
     air: {
-      count: 80,
-      low: [-3.5, -0.9, -13],
-      size: [7, 2.6, 12],
+      count: 260,
+      low: [-3.5, -0.9, -15],
+      size: [7, 3.4, 14],
       drift: [0.16, 0.02, 0.05],
       curl: 0.16,
-      big: 0.007,
+      big: 0.013,
+      soft: 3,
       tint: [1.5, 1.35, 1.05],
     },
-    shade: { box: [0.29945, 0.21028, 0.3732, 0.48785], pose: wave },
+    shade: { box: [0.29945, 0.21156, 0.3732, 0.48621], pose: wave },
     way: [
-      { at: [0, 0, 0], look: [-0.75, 0.22, 6.4], focal: 6.4, aperture: 0.014 },
-      { at: [-0.35, 0.12, 2.6], look: [-0.85, 0.3, 6.6], focal: 3.8, aperture: 0.014 },
-      { at: [-0.72, 0.3, 5.7], look: [-0.9, 0.42, 12], focal: 1.2, aperture: 0.014 },
-      { at: [-0.8, 0.34, 7.4], look: [-0.9, 0.5, 20], focal: 24, aperture: 0.02 },
+      { at: [0, 0, 0], look: [-0.05, 0.05, 6.4], focal: 6.4, aperture: 0.007 },
+      { at: [-0.04, 0.04, 2.6], look: [-0.08, 0.08, 6.6], focal: 3.8, aperture: 0.008 },
+      { at: [-0.1, 0.12, 5.7], look: [-0.2, 0.2, 12], focal: 1.2, aperture: 0.01 },
+      { at: [-0.2, 0.2, 7.4], look: [-0.8, 1.5, 20], focal: 30, aperture: 0.0025 },
     ],
+    ground: 'grass',
+    light: 1.18,
     stride: 0.76,
   },
   snow: {
@@ -111,6 +128,8 @@ export const PLACES: Record<PlaceName, Place> = {
       trees: { kind: 'BRANCH', sway: 0.0008 },
       house: {},
       glow: { kind: 'GLOW' },
+      step: { kind: 'NEAR' },
+      door: { kind: 'NEAR' },
     },
     air: {
       count: 1500,
@@ -119,14 +138,25 @@ export const PLACES: Record<PlaceName, Place> = {
       drift: [0.32, -0.85, 0.12],
       curl: 0.13,
       big: 0.013,
-      tint: [0.62, 0.68, 0.82],
+      tint: [1.15, 1.22, 1.4],
     },
     way: [
-      { at: [0, 0, 0], look: [0, -0.02, 14], focal: 13, aperture: 0.02 },
-      { at: [-0.3, -0.02, 2.3], look: [-0.3, 0, 14], focal: 11, aperture: 0.022 },
-      { at: [-0.75, 0.04, 4.7], look: [-0.5, 0.25, 14], focal: 9, aperture: 0.02 },
+      { at: [0, 0, 0], look: [0, -0.02, 14], focal: 13, aperture: 0.01 },
+      { at: [-0.12, -0.02, 3.6], look: [-0.25, 0, 14], focal: 10, aperture: 0.012 },
+      { at: [-0.3, 0.02, 7.6], look: [-0.38, 0.05, 14], focal: 6, aperture: 0.012 },
+      { at: [-0.28, -0.04, 10.5], look: [-0.36, -0.36, 13.5], focal: 3, aperture: 0.009 },
     ],
-    stride: 0.62,
+    window: [0.43, 0.449, 0.07, 0.1],
+    ground: 'snow',
+    light: 1.45,
+    tall: [
+      { at: [0, 0, 0], look: [0, -0.02, 14], focal: 13, aperture: 0.01 },
+      { at: [-0.12, -0.02, 2.6], look: [-0.3, -0.1, 14], focal: 11, aperture: 0.01 },
+      { at: [-0.25, 0, 5.4], look: [-0.4, -0.2, 14], focal: 8, aperture: 0.01 },
+      { at: [-0.35, 0, 8.3], look: [-0.36, -0.45, 13.5], focal: 5.2, aperture: 0.01 },
+    ],
+    pace: 0.82,
+    stride: 0.8,
   },
 };
 

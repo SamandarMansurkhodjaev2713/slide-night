@@ -57,3 +57,42 @@ The cat on the rug was returned too. It read as a striped cushion, so it is a cu
 | Photography | The walk ends with a nose against the window, the roof and the trees gone | It ends five metres in, where the house, the trees and the snow still move apart  |
 | UX and type | Cream words on snow                                                       | A shade at our own feet, under the words only                                     |
 | Direction   | The last slide was a white rectangle                                      | It is this room, photographed in the dark between two slides, with the hour on it |
+
+## Round 6. Into the slide, on real layers
+
+| Role          | Bad                                                                      | Changed                                                                                                    |
+| ------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Frontend      | One frame after the button, everything on the screen slides down         | The page no longer scrolls smoothly under pinned layers; it jumps, and only the walk is seen               |
+| Photography   | The sky is black between the trees                                       | It stood beyond the far plane; it hangs at 75 m now, too far to notice six steps                           |
+| Modelling     | Door and window break into shards                                        | The lamplight layer fought the wall for depth; light lies on top now, glass is as flat as its wall         |
+| Lighting      | The snow by the door is warm, a step nearer it is blue, with a hard edge | Lamps were added to a finished picture, the page adds light to light: the layer is converted before export |
+| Direction     | The last two seconds show the same house a little bigger                 | The walk goes all the way to the window, on pieces rendered fourteen times closer                          |
+| Sound         | Eleven metres of snow in silence                                         | A crunch for every step, planks on the jetty, grass under the washing                                      |
+| Direction     | The washing: we walked past the shadow                                   | We walk through the sheet she stands behind. Nobody is there                                               |
+| Accessibility | The pressed button disappears and takes the focus with it                | The focus waits on "Back to the room", and returns                                                         |
+
+## Round 7. The same walk, frame by frame
+
+| Role        | Bad                                                               | Changed                                                                                           |
+| ----------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Art         | A bright line crosses the door and the lake breaks at the horizon | The far edge of a layer borrowed its depth from the near edge; the blur no longer wraps round     |
+| Frontend    | For three frames the flat pink slide shows through the sky        | The sky was cut off by the far wall of the room; it is held inside while we are still in the room |
+| Art         | The orchard behind the sheet is torn like wet paper               | Every tree had its own guess of a depth; now a row of the picture is one distance                 |
+| Modelling   | A black slot under the house                                      | The close piece of snow covered the bottom log; it ends where the wall stands on it               |
+| Photography | On the arm of the sofa the velvet draws rings, like wood          | The rib was thinner than a pixel; it fades out before it can lie                                  |
+| Product     | The way in is a small grey button                                 | It is red, like the key that brings the next slide, and the picture itself can be pressed         |
+| Writing     | "Nobody behind the sheet" is said before we get there             | The words wait until we are through                                                               |
+| Lighting    | The room with the questions is almost black                       | The slide in the gate is a lighter teal and the exposure is up by a third                         |
+| Type        | Small print is pale                                               | The same cream as the text, one step larger                                                       |
+
+## Round 8. The tests get their turn
+
+| Role          | Bad                                                                      | Changed                                                                                              |
+| ------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Accessibility | After the magazine closes the focus is lost                              | The header was still hidden when the browser gave the focus back; it is given again once it is there |
+| Accessibility | The skip link stands outside every landmark                              | It lives in the header                                                                               |
+| Frontend      | 226 ms of the opening on a phone is spent shrinking pictures             | Half-size copies are made once, at the desk, and the phone loads only those                          |
+| Frontend      | The page stops for 80 ms while the driver is asked about a shader        | It is asked only in development                                                                      |
+| Frontend      | The colour of a slide is read back from six million pixels               | It is read from the small copy that is in the magazine anyway                                        |
+| Modelling     | A second light hangs under the lamp of the house, a gap between two logs | The close piece of the wall is rendered again                                                        |
+| Accessibility | The remote control belongs to no landmark                                  | It is navigation, and says so                                                                        |

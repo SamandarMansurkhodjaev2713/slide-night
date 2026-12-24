@@ -57,7 +57,16 @@ async function projector(): Promise<void> {
     start,
     price: euros(amount.value, strings.lang),
     onSwap: (i) => path?.show(i),
-    onDepth: (inside) => root.classList.toggle('in', inside),
+    onDepth: (inside) => {
+      const slot = $('.slot.on');
+      const [here, there] = inside
+        ? ['[data-enter]', '[data-leave]']
+        : ['[data-leave]', '[data-enter]'];
+      const held = !!slot && slot.querySelector(here) === document.activeElement;
+      root.classList.toggle('in', inside);
+      // The button that was pressed is gone, so the keyboard waits on the one that undoes it.
+      if (held) slot.querySelector<HTMLElement>(there)?.focus({ preventScroll: true });
+    },
   });
   if (strings.page === 'order')
     evening.special('order', { key: 'white', card: 'white', text: '' }, true, false);
