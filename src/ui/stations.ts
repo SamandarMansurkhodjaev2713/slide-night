@@ -1,7 +1,8 @@
 import type { Machine } from '../audio/machine';
 import type { Evening } from '../scene';
 import { indexOf } from '../state/deck';
-import { $, $$, fit, frame, onLanguage, say, strings } from './dom';
+import { $, $$, calm, fit, frame, onLanguage, say, strings } from './dom';
+import { photos } from './photos';
 
 export interface Path {
   current(): number;
@@ -11,12 +12,27 @@ export interface Path {
   /** The projector has arrived: tell it where the page is. */
   sync(): void;
   to(index: number): void;
+  /** What the visitor did with the switch while there were only photographs. */
+  readonly switched: boolean | null;
 }
 
 /** Whoever pressed "step inside" has got there, or has gone somewhere else. */
-export const arrived = (): void => {
+const arrived = (): void => {
   for (const b of $$('[data-enter]')) b.setAttribute('aria-busy', 'false');
 };
+
+/** Through the wall, or back out of it. */
+export function through(inside: boolean): void {
+  const slot = $('.slot.on');
+  const [here, there] = inside
+    ? ['[data-enter]', '[data-leave]']
+    : ['[data-leave]', '[data-enter]'];
+  const held = !!slot && slot.querySelector(here) === document.activeElement;
+  document.documentElement.classList.toggle('in', inside);
+  arrived();
+  // The button that was pressed is gone, so the keyboard waits on the one that undoes it.
+  if (held) slot.querySelector<HTMLElement>(there)?.focus({ preventScroll: true });
+}
 
 /** The page is a strip of slides. Scrolling passes them; each one that reaches the middle is a click. */
 export function stations(scene: () => Evening | null, machine: Machine): Path {
@@ -61,41 +77,9 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
   const to = (i: number): void => {
     if (slots[i]) scrollTo({ top: tops[i] ?? 0, behavior: 'instant' });
   };
-  /** The nearest photographs are fetched one after another, for as long as they are needed. */
-  let hung = 0;
-  let fetching = false;
-  const photographs = async (): Promise<void> => {
-    if (fetching) return;
-    fetching = true;
-    const all = slots.map((s) => $<HTMLImageElement>('.still img', s));
-    while (root.classList.contains('waiting')) {
-      const next = all
-        .map((image, i) => ({ image, far: i < hung ? (hung - i) * 2.5 : i - hung }))
-        .filter(({ image, far }) => image?.loading === 'lazy' && far < 4)
-        .sort((a, b) => a.far - b.far)[0]?.image;
-      if (!next) break;
-      next.loading = 'eager';
-      await new Promise((ok) => {
-        next.onload = next.onerror = ok;
-        setTimeout(ok, 4000);
-      });
-    }
-    fetching = false;
-  };
-  /** The old photograph stays up until the new one is here. */
-  const hang = async (i: number): Promise<void> => {
-    hung = i;
-    const image = $<HTMLImageElement>('.still img', slots[i]);
-    if (!image) return;
-    image.loading = 'eager';
-    await image.decode().catch(() => undefined);
-    if (hung !== i) return;
-    slots.forEach((s, k) => s.classList.toggle('hung', k === i));
-    root.classList.add('lit');
-    void photographs();
-  };
+  const pictures = photos(slots);
   const show = (index: number): void => {
-    if (index >= 0 && root.classList.contains('waiting')) void hang(index);
+    if (index >= 0 && root.classList.contains('waiting')) void pictures.hang(index);
     slots.forEach((s, i) => s.classList.toggle('on', i === index));
     arrived();
     // The first words were there before the lamp: they do not have to arrive.
@@ -105,7 +89,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
 
   const lights = $$('[data-lights]');
   const label = (): void => {
-    const on = scene()?.lightsOn ?? false;
+    const on = scene()?.lightsOn ?? pictures.lit;
     for (const b of lights) say(b, strings.lights[on ? 1 : 0], on);
   };
 
@@ -130,13 +114,19 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
       const share = (scrollY + tall / 2 - from) / Math.max(1, (tops[i + 1] ?? from) - from);
       place = [i, share];
       if (i !== known) ends(i);
+      // The first part of a deep slide is the room, the rest is the place. Half way through a wall is nowhere
+      // to stop, so that step is taken whole, and taken back a little later than it was made.
+      within =
+        slots[i]?.dataset['deep'] !== undefined && !calm.matches && share > (within ? 0.34 : 0.42);
       if (!e) {
         // The projector is still being carried in: the words and the photographs do without it.
         if (i !== known) {
           root.classList.add('moved');
           show(i);
+          known = i;
+          label();
         }
-        known = i;
+        if (within !== root.classList.contains('in')) through(within);
         return;
       }
       e.progress = Math.min(1, Math.max(0, share));
@@ -146,9 +136,8 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
         e.go(i);
         label();
       }
-      // The first part of a deep slide is the room, the rest is the place. Half way through a wall is nowhere
-      // to stop, so that step is taken whole, and taken back a little later than it was made.
-      within = slots[i]?.dataset['deep'] !== undefined && share > (within ? 0.34 : 0.42);
+      // Inside a photograph, and out again before the place itself has come.
+      if (!within && !e.inside && root.classList.contains('in')) through(false);
       e.wish = within ? Math.min(1, 0.6 + Math.max(0, share - 0.34)) : 0;
     };
     addEventListener('scroll', read, { passive: true });
@@ -173,7 +162,11 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     for (const b of lights)
       b.addEventListener('click', () => {
         const e = scene();
-        e?.lights(!e.lightsOn);
+        if (e) e.lights(!e.lightsOn);
+        else {
+          machine.play('switch');
+          pictures.press(!pictures.lit);
+        }
         label();
       });
     for (const b of $$('[data-step]'))
@@ -194,6 +187,12 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
         const i = indexOf(a.hash.slice(1));
         if (i < 0) return;
         c.preventDefault();
+        // Asked for the slide that is already up: it is taken out and put back.
+        if (i === current() && !root.classList.contains('in')) {
+          const e = scene();
+          if (e) e.again();
+          else $('.hung > .still')?.animate({ opacity: [0.2, 0.75, 0.6, 1] }, 420);
+        }
         to(i);
         slots[i]?.querySelector<HTMLElement>('h1, h2')?.focus();
       });
@@ -210,6 +209,7 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     const clean = (): void => {
       if (!wipe) return;
       scene()?.wipe(Number(wipe.value) / 100);
+      pictures.wipe(Number(wipe.value) / 100);
       wipe.setAttribute('aria-valuetext', `${wipe.value}${strings.cleaned}`);
     };
     wipe?.addEventListener('input', clean);
@@ -218,7 +218,16 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     hand(scene, machine, () => into(current()));
   };
   show(current());
-  return { current, show, attach, sync: () => sync(), to };
+  return {
+    current,
+    show,
+    attach,
+    sync: () => sync(),
+    to,
+    get switched() {
+      return pictures.switched;
+    },
+  };
 }
 
 /** The pointer is a hand in the beam. A press on empty air folds it into the next animal, a press on the picture goes in. */

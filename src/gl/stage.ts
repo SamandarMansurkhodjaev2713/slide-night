@@ -431,6 +431,14 @@ export class Stage {
     return !!hit && Math.abs(hit.x - r.x) < r.z && Math.abs(hit.y - r.y) < r.w;
   }
 
+  /** Taking over from a photograph: the lamp and the magazine are the way they are in it. */
+  arrive(bulb: number, open: boolean): void {
+    this.bulb = this.glow = bulb;
+    this.open = open;
+    this.near.stop(open ? 1 : 0);
+    this.menu.stop(open ? 1 : 0);
+  }
+
   /** Pointer in -1..1. The hand follows it down the beam. */
   point(x: number, y: number, hand: boolean): void {
     this.pointer.x = x;

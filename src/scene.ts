@@ -25,6 +25,8 @@ export interface Options {
   onDrop: (index: number) => void;
   /** The picture has stopped being a picture, or has become one again. */
   onDepth: (inside: boolean) => void;
+  /** The walk is all but over, whatever this machine needed for it: the sheet is behind us. */
+  onArrive: (there: boolean) => void;
 }
 
 const BIG: Quality = { ratio: 1.5, samples: 2, taps: 28, steps: 22, motes: 1100, shells: 24 };
@@ -73,6 +75,7 @@ export class Evening {
   private shown = -1;
   private dead = false;
   private deep = false;
+  private there = false;
 
   private constructor(
     private readonly stage: Stage,
@@ -249,8 +252,12 @@ export class Evening {
       if (i !== this.cycle.index || this.override) return;
       const doors = [i, i + 1, i - 1].flatMap((k) => DECK[k]?.id ?? []);
       this.stage.forget(doors);
-      for (const id of doors) void this.stage.fetch(id);
-    }, 700);
+      void this.stage.fetch(here.id);
+      // Half a megabyte for the door after this one, once it is clear that somebody is staying.
+      setTimeout(() => {
+        if (i === this.cycle.index && !this.dead) for (const id of doors) void this.stage.fetch(id);
+      }, 2500);
+    }, 450);
   }
 
   /** Tonight's picture, with the time in its corner. */
@@ -279,10 +286,15 @@ export class Evening {
   }
 
   /** A photograph of this very moment is already on the page. It comes alive, and a hand touches the lens. */
-  async begin(start: number): Promise<void> {
+  async begin(start: number, lit: boolean | null, open: boolean): Promise<void> {
     this.stage.lamp = 1;
     this.cycle.start(start);
     await this.swap(start);
+    // On the last photograph somebody has found the switch already.
+    clearTimeout(this.finder);
+    this.dusk = false;
+    if (lit !== null) this.lit = lit;
+    this.stage.arrive(this.bulb(start), open);
     if (!this.o.still) this.cycle.hold(0.35);
     this.begun = this.checked = performance.now();
     this.wake(4500);
@@ -310,6 +322,12 @@ export class Evening {
   go(i: number): void {
     if (i !== this.shown) this.dusk = i === LIGHTS && !this.o.still;
     this.cycle.request(i);
+    this.wake(3500);
+  }
+
+  /** The same slide once more. */
+  again(): void {
+    this.cycle.reload();
     this.wake(3500);
   }
 
@@ -494,6 +512,10 @@ export class Evening {
     if (inside > 0.05 !== this.deep) {
       this.deep = !this.deep;
       this.o.onDepth(this.deep);
+    }
+    if (inside > 0.94 !== this.there) {
+      this.there = !this.there;
+      this.o.onArrive(this.there);
     }
   };
 

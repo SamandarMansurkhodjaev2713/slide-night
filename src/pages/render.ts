@@ -19,16 +19,22 @@ const mount = (href: string, text: string, mine = ''): string =>
   `<a class="mount" href="${href}"><span${mine ? ` data-label="${mine}"` : ''}>${text}</span></a>`;
 /** Two photographs have words in them, so there are two of each. */
 const WORDY = ['tent', 'yours', 'price'];
+const MIDDLE = [0, 0] as const;
 /** Where the lens points, in hundredths of the frame. The photograph is pinned there and shows more than any window. */
-const axis = (name: ShotName): string => {
+const axis = (shot: ShotName | null): string => {
   const at = (v: number): string => (50 + v * 50).toFixed(1);
-  const [wide, tall] = [WIDE[name].shift, TALL[name].shift];
+  const [wide, tall] = shot ? [WIDE[shot].shift, TALL[shot].shift] : [MIDDLE, MIDDLE];
   return `--x:${at(wide[0])};--y:${at(-wide[1])};--u:${at(tall[0])};--v:${at(-tall[1])}`;
 };
-const still = ({ root, t }: Context, name: ShotName, alt: string, first = false): string => {
+const still = (
+  { root, t }: Context,
+  name: string,
+  alt: string,
+  { first = false, shot = name as ShotName | null, as = '' } = {},
+): string => {
   const at = `${root}stills/${t.lang === 'ru' && WORDY.includes(name) ? 'ru/' : ''}${name}`;
   const load = first ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
-  return `<picture class="still" style="${axis(name)}"><source media="(max-aspect-ratio: 17/20)" srcset="${at}-tall.webp"><img src="${at}.webp" alt="${quote(alt)}" width="1600" height="1024" ${load} decoding="async"></picture>`;
+  return `<picture class="still${as}" style="${axis(shot)}"><source media="(max-aspect-ratio: 17/20)" srcset="${at}-tall.webp"><img src="${at}.webp" alt="${quote(alt)}" width="1600" height="1024" ${load} decoding="async"></picture>`;
 };
 
 const language = ({ t, page }: Context): string => {
@@ -54,6 +60,7 @@ ${language(c)}
 </header>
 <dialog class="magazine" aria-label="${t.nav.menuTitle}">
 <ol>${DECK.map((s, i) => `<li style="--i:${i}"><a href="${link(s.id)}" data-pick="${i}"><b>${i + 1}</b><span>${t.slots[i]?.[0] ?? ''}</span></a></li>`).join('')}<li style="--i:12"><a href="order.html" data-pick="-1"><b>€</b><span data-label="menu">${t.nav.box}</span></a></li></ol>
+${still(c, 'menu', '')}
 <div class="below">
 <button type="button" class="tool" data-sound aria-pressed="false">${t.nav.soundOff}</button>
 <button type="button" class="tool" data-close>${t.nav.close}</button>
@@ -111,6 +118,11 @@ function body(t: Content, id: StationId): string {
   }
 }
 
+/** The same slide before it was washed, and the place behind the ones that can be walked into. */
+const more = (c: Context, id: StationId): string =>
+  (id === 'washing' ? still(c, 'worn', '', { shot: 'washing', as: ' worn' }) : '') +
+  (DEEP.includes(id) ? still(c, `in-${id}`, '', { shot: null, as: ' within' }) : '');
+
 /** On a phone the light and the sound have no room at the top, so they are two more keys on the remote. */
 const BULB =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 16.5C8.3 14 6 12.9 6 9.3a6 6 0 0 1 12 0c0 3.6-2.3 4.7-2.5 7.2zM9.2 19.5h5.6M10.5 22h3"/></svg>';
@@ -118,7 +130,7 @@ const HORN =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5h4l5-4.5v14l-5-4.5h-4z"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/><path class="heard" d="M16 9.4a4.5 4.5 0 0 1 0 5.2M18.5 6.8a8 8 0 0 1 0 10.4"/></svg>';
 
 const home = (c: Context): string => `<main id="evening">
-${DECK.map((s, i) => `<section class="slot${i ? '' : ' on hung'}" id="${s.id}" data-i="${i}"${DEEP.includes(s.id) ? ' data-deep' : ''}>${still(c, s.id, c.t[s.id].alt, !i)}<div class="say say-${s.id}">${body(c.t, s.id)}</div>${there(c.t, s.id)}</section>`).join('\n')}
+${DECK.map((s, i) => `<section class="slot${i ? '' : ' on hung'}" id="${s.id}" data-i="${i}"${DEEP.includes(s.id) ? ' data-deep' : ''}>${still(c, s.id, c.t[s.id].alt, { first: !i })}${more(c, s.id)}<div class="say say-${s.id}">${body(c.t, s.id)}</div>${there(c.t, s.id)}</section>`).join('\n')}
 </main>
 <nav class="remote" aria-label="${c.t.nav.remote}"><button type="button" class="thumb" data-lights aria-pressed="false" aria-label="${c.t.nav.lightsOn}">${BULB}</button><button type="button" class="thumb" data-sound aria-pressed="false" aria-label="${c.t.nav.soundOff}">${HORN}</button><button type="button" data-step="-1" aria-label="${c.t.nav.back}"><i></i></button><button type="button" data-step="1" aria-label="${c.t.nav.next}"><i></i></button></nav>`;
 
@@ -130,7 +142,7 @@ function order(c: Context): string {
   const options = Array.from({ length: 40 }, (_, i) => 50 + i * 50)
     .map((v) => `<option value="${v}"${v === n ? ' selected' : ''}>${count(v, c.t.lang)}</option>`)
     .join('');
-  return `<main class="post">${still(c, 'order', c.t.lights.alt, true)}
+  return `<main class="post">${still(c, 'order', c.t.lights.alt, { first: true })}
 <div class="label">
 <h1>${f.h}</h1><p>${f.lead}</p>
 <form novalidate data-errors="${quote(JSON.stringify(f.errors))}" data-done="${quote(f.done)}" data-foam="${quote(f.foam)}">
@@ -146,7 +158,7 @@ ${field('name', 'text', 'name')}${field('email', 'email', 'email')}${field('addr
 }
 
 const lost = (c: Context): string =>
-  `<main class="gone">${still(c, 'lost', c.t.lost.h, true)}<div class="say"><h1>${c.t.lost.h}</h1><p>${c.t.lost.p}</p><p class="act">${mount('./', c.t.lost.home)}</p></div></main>`;
+  `<main class="gone">${still(c, 'lost', c.t.lost.h, { first: true })}<div class="say"><h1>${c.t.lost.h}</h1><p>${c.t.lost.p}</p><p class="act">${mount('./', c.t.lost.home)}</p></div></main>`;
 
 /** If the script never comes, after eight seconds the page is the one for whoever has no scripts. */
 const READY = `d.classList.add('js','waiting');setTimeout(function(){'run' in d.dataset||d.classList.remove('js','waiting')},8000);`;
@@ -182,13 +194,15 @@ export function render(html: string, t: Content, page: Page, site = '/'): string
     told: t.nav.told,
     label: t.label,
   };
+  // The room is dark from the first byte: some browsers show their own white until the styles have come.
   const head = `<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<style>html{background:#0b0807}</style>
 ${page === 'lost' ? `<base href="${new URL(site, 'http://x').pathname}${t.lang === 'ru' ? 'ru/' : ''}">\n` : ''}<script>${page === 'lost' && t.lang === 'en' ? LOST : CHOOSE}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
 <meta name="description" content="${quote(t.meta.description)}">
 <meta name="theme-color" content="#0b0807">
-<meta name="color-scheme" content="dark">
 <meta property="og:title" content="${quote(title)}">
 <meta property="og:description" content="${quote(t.meta.description)}">
 <meta property="og:image" content="${site === '/' ? root : site}cover.jpg">

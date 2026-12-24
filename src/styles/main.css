@@ -457,19 +457,64 @@ a {
     opacity: 0.6;
   }
 }
-.waiting :is([data-lights]:not(.thumb), .wipe, .enter) {
-  visibility: hidden;
+/* Before it was washed: the same photograph on top of the clean one, as far as the line. */
+.worn img {
+  clip-path: inset(0 0 0 var(--cut-w, 66.3%));
 }
-.waiting .enter {
-  display: flex;
+/* The switch works on photographs too. The other light is a moment away, so the lamp only warms up at first. */
+.waiting .switched > .still:not(.other, .within) img {
+  filter: contrast(0.74) brightness(1.3) saturate(0.85);
 }
-.waiting .thumb[data-lights] {
-  opacity: 0.45;
-  pointer-events: none;
+.waiting #lights.switched > .still:not(.other) img {
+  filter: brightness(0.45);
+}
+.waiting .slot > .still.other:not(.here),
+.waiting .slot:not(.switched) > .still.other {
+  display: none;
+}
+.waiting .hung > .still.other {
+  animation: seen 0.1s;
+}
+/* And so does the way in: up to the cloth, through it, and there we are. */
+.still.within {
+  display: none;
+}
+/* Out there the lens keeps the width of the slide, not the width of the room. */
+.within img {
+  height: max(120lvh, 80vw);
+}
+.waiting .hung > .still {
+  transition: opacity 0.2s 0.1s;
+}
+.waiting .hung > .still img {
+  transform-origin: calc(var(--x) * 1%) calc(var(--y) * 1%);
+  transition: scale 0.5s cubic-bezier(0.2, 0, 0.1, 1);
+}
+.waiting .hung > .still.within {
+  opacity: 0;
+  animation: none;
+}
+.waiting .hung > .still.within img {
+  scale: 0.95;
+}
+.waiting.in .hung > .still:not(.within) {
+  opacity: 0;
+  transition: opacity 0.2s 0.26s;
+}
+.waiting.in .hung > .still:not(.within) img {
+  scale: 2.2;
+  transition: scale 0.5s cubic-bezier(0.6, 0, 0.85, 0.6);
+}
+.waiting.in .hung > .still.within {
+  opacity: 1;
+  transition: opacity 0.2s 0.2s;
+}
+.waiting.in .hung > .still.within img {
+  scale: 1;
+  transition: scale 0.7s 0.2s cubic-bezier(0.1, 0.6, 0.2, 1);
 }
 .flat .tools [data-lights],
 .flat .remote [data-lights],
-.flat .wipe,
 html:not(.js) :is(.remote, .tools button, .wipe, .own .gate, .rule) {
   display: none;
 }
@@ -523,7 +568,7 @@ html:not(.js) .own :is(.mount, input) {
 .there {
   display: none;
 }
-.live .enter {
+:is(.live, .waiting) .enter {
   display: flex;
 }
 /* They come back only when the names in the magazine have gone. */
@@ -552,48 +597,50 @@ html:not(.js) .own :is(.mount, input) {
     animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
   }
 }
-.live.in .slot.on > .say {
+:is(.live, .waiting).in .slot.on > .say {
   opacity: 0;
   visibility: hidden;
   transition:
     opacity 0.2s,
     visibility 0s 0.2s;
 }
-.live .there {
+:is(.live, .waiting) .there {
   position: fixed;
   z-index: 2;
   left: max(var(--edge), 5vw);
   bottom: 9vh;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 28px;
+  display: grid;
+  justify-items: start;
+  gap: 16px;
   visibility: hidden;
   opacity: 0;
 }
 /* The way back is there as soon as we are; the words come when the walk is over. */
-.live.in .slot.on > .there {
+:is(.live, .waiting).in .slot.on > .there {
   visibility: visible;
   opacity: 1;
   transition: opacity 0.24s 0.2s;
 }
-.live .there p {
+:is(.live, .waiting) .there p {
   opacity: 0;
 }
-.live.in .slot.on > .there p {
+:is(.live, .waiting).in .slot.on > .there p {
   opacity: 1;
   transition: opacity 0.24s 1s;
 }
-/* Not a word about it until we are through the sheet. */
-.live.in #washing.slot.on > .there p {
-  transition-delay: 2.7s;
+/* Not a word about the sheet until we are through it, however long this machine needs for the walk. */
+.live.in:not(.beyond) #washing.slot.on > .there p {
+  opacity: 0;
+}
+.live.beyond.in #washing.slot.on > .there p {
+  transition-delay: 0s;
 }
 /* A finger drawn sideways turns the head; up and down is still the page. */
 .live body {
   touch-action: pan-y pinch-zoom;
 }
 /* Snow and washing are white: the words stand in the shade at our own feet. */
-.live .there::before {
+:is(.live, .waiting) .there::before {
   content: '';
   position: fixed;
   z-index: -1;
@@ -973,6 +1020,7 @@ details p {
 
 /* The magazine */
 .magazine {
+  isolation: isolate;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -1024,6 +1072,33 @@ details p {
 }
 html:not(.live) .magazine::backdrop {
   background: #0b0807f5;
+}
+/* The drum and its fan as a photograph, for as long as there is no other. */
+.magazine > .still {
+  display: none;
+}
+html:not(.live) .magazine > .still {
+  display: block;
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100lvh;
+  overflow: clip;
+  transition: opacity 0.14s;
+}
+html:not(.live) .magazine:not([open]) > .still {
+  opacity: 0;
+}
+@starting-style {
+  html:not(.live) .magazine[open] > .still {
+    opacity: 0;
+  }
+}
+.magazine > .still::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #080504e6, #08050499 45%, #08050400 62%);
 }
 .magazine ol {
   margin: 0;
@@ -1230,6 +1305,11 @@ html:not(.live) .magazine::backdrop {
   display: block;
   font-weight: 700;
 }
+.field select,
+.tick,
+.tick input {
+  cursor: pointer;
+}
 .field :is(input, select) {
   width: 100%;
   min-height: 48px;
@@ -1304,7 +1384,8 @@ html:not(.live) .magazine::backdrop {
     font-size: 18px;
   }
 }
-@media (max-width: 1100px), (max-height: 640px) {
+/* Held upright, the lamp and the sound lie on the remote control, under the thumb. */
+@media (max-width: 660px), (max-aspect-ratio: 17/20) {
   .tools .wide {
     display: none;
   }
@@ -1333,9 +1414,26 @@ html:not(.live) .magazine::backdrop {
   h2 {
     font-size: 1.5rem;
   }
-  /* Thirteen names in two columns, so that every one of them is still as tall as a finger. */
   .magazine {
     padding-block: 20px 8px;
+  }
+  .magazine li a {
+    min-height: max(32px, 5.9vh);
+    font-size: 1rem;
+  }
+  .magazine li b {
+    width: 28px;
+    height: 28px;
+  }
+  .below {
+    margin-top: 0;
+  }
+}
+/* Thirteen names in two columns, so that every one of them is still as tall as a finger. */
+@media (max-height: 519px), (max-height: 640px) and (hover: none) {
+  .magazine::backdrop,
+  .magazine > .still::after {
+    background: linear-gradient(90deg, #080504f0 44%, #080504b3 58%, #08050400 78%);
   }
   .magazine ol {
     display: grid;
@@ -1347,10 +1445,6 @@ html:not(.live) .magazine::backdrop {
     min-height: 44px;
     max-width: 23vw;
     gap: 12px;
-    font-size: 1rem;
-  }
-  .below {
-    margin-top: 0;
   }
 }
 @media (max-height: 460px) {
@@ -1386,7 +1480,7 @@ html:not(.live) .magazine::backdrop {
     padding: 8px 18px;
     font-size: 17px;
   }
-  .live .there {
+  :is(.live, .waiting) .there {
     bottom: 16px;
   }
   .remote {
@@ -1408,7 +1502,7 @@ html:not(.live) .magazine::backdrop {
   }
   .slot,
   .gone {
-    padding: 50svh var(--edge) calc(88px + env(safe-area-inset-bottom));
+    padding: 34svh var(--edge) calc(88px + env(safe-area-inset-bottom));
   }
   .slot > .say {
     justify-self: start;
@@ -1422,6 +1516,15 @@ html:not(.live) .magazine::backdrop {
     aspect-ratio: 848 / 1113;
     translate: calc(var(--u) * -1%) calc(var(--v) * -1%);
   }
+  .worn img {
+    clip-path: inset(0 0 0 var(--cut-t, 50%));
+  }
+  .within img {
+    height: max(105lvh, 157.5vw);
+  }
+  .waiting .hung > .still img {
+    transform-origin: calc(var(--u) * 1%) calc(var(--v) * 1%);
+  }
   .slot > .say::before {
     inset: -110px -100vw -140px;
     background: linear-gradient(#08050400, #0805048c 60px, #080504d9 104px, #080504f2 60%);
@@ -1429,14 +1532,12 @@ html:not(.live) .magazine::backdrop {
   .js:not(.flat) .slot[data-deep] {
     height: 200svh;
   }
-  .live .there {
+  :is(.live, .waiting) .there {
     left: var(--edge);
     right: var(--edge);
     bottom: calc(88px + env(safe-area-inset-bottom));
-    display: grid;
-    justify-items: start;
   }
-  .live .there::before {
+  :is(.live, .waiting) .there::before {
     mask-image: none;
     height: 44svh;
     background: linear-gradient(to top, #070505f0, #070505c7 58%, #07050566 82%, #07050500);
@@ -1485,7 +1586,8 @@ html:not(.live) .magazine::backdrop {
     flex: none;
     margin-top: 4px;
   }
-  .magazine::backdrop {
+  .magazine::backdrop,
+  .magazine > .still::after {
     background: linear-gradient(#08050400 26%, #080504e6 44%);
   }
   .magazine li a {
@@ -1502,6 +1604,12 @@ html:not(.live) .magazine::backdrop {
     width: auto;
   }
 }
+/* The name stays on one line on the narrowest phones. */
+@media (max-width: 379px) {
+  .word {
+    font-size: 16.5px;
+  }
+}
 /* A tablet held upright is read from further away than a phone, and there is room. */
 @media (max-aspect-ratio: 17/20) and (min-width: 640px) {
   body {
@@ -1509,7 +1617,7 @@ html:not(.live) .magazine::backdrop {
   }
   .js:not(.flat) .slot > .say,
   .js:not(.flat) :is(.say-picnic, .say-yours, .say-ask),
-  .live .there {
+  :is(.live, .waiting) .there {
     left: 6vw !important;
     bottom: calc(96px + env(safe-area-inset-bottom));
     max-width: 40rem;
@@ -1529,7 +1637,7 @@ html:not(.live) .magazine::backdrop {
   .js:not(.flat) .slot[data-deep] {
     height: 86vh;
   }
-  .live :is(.enter, .there) {
+  :is(.live, .waiting) :is(.enter, .there) {
     display: none;
   }
   *,

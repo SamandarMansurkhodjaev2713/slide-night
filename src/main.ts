@@ -9,7 +9,7 @@ import { language } from './ui/language';
 import { magazine } from './ui/magazine';
 import { named, order } from './ui/order';
 import { price } from './ui/price';
-import { arrived, stations } from './ui/stations';
+import { stations, through } from './ui/stations';
 import { yours } from './ui/yours';
 
 const root = document.documentElement;
@@ -87,17 +87,8 @@ async function projector(): Promise<void> {
     guest: (written()?.name ?? '').replaceAll('|', ' ').slice(0, 24),
     onLift: () => path?.show(-1),
     onDrop: (i) => path?.show(i),
-    onDepth: (inside) => {
-      const slot = $('.slot.on');
-      const [here, there] = inside
-        ? ['[data-enter]', '[data-leave]']
-        : ['[data-leave]', '[data-enter]'];
-      const held = !!slot && slot.querySelector(here) === document.activeElement;
-      root.classList.toggle('in', inside);
-      arrived();
-      // The button that was pressed is gone, so the keyboard waits on the one that undoes it.
-      if (held) slot.querySelector<HTMLElement>(there)?.focus({ preventScroll: true });
-    },
+    onDepth: through,
+    onArrive: (there) => root.classList.toggle('beyond', there),
   });
   if (strings.page === 'order') {
     const mine = written();
@@ -119,14 +110,20 @@ async function projector(): Promise<void> {
   const slide = own?.();
   if (slide) ready.setPhoto(slide);
   await ready.thumbs().catch(() => undefined);
-  await ready.begin(path?.current() ?? 0);
+  await ready.begin(path?.current() ?? 0, path?.switched ?? null, !!$('.magazine[open]'));
   evening = ready;
+  path?.sync();
+  // Whoever has stepped inside a photograph stays there until the place itself is behind it.
+  const inside = (): boolean => root.classList.contains('in');
+  for (let i = 0; i < 60 && inside() && ready.inside < 0.99; i++)
+    await new Promise((ok) => setTimeout(ok, 100));
+  if (evening !== ready) return;
+  if (inside() && !ready.inside) through(false);
   root.classList.add('live');
   setTimeout(() => {
     if (evening) root.classList.remove('waiting');
   }, 400);
   if (strings.lang !== lang) ready.turnOver(() => undefined);
-  path?.sync();
 }
 
 /**
@@ -136,7 +133,7 @@ async function projector(): Promise<void> {
 function photographs(): void {
   evening?.close();
   evening = null;
-  root.classList.remove('live', 'in');
+  root.classList.remove('live', 'in', 'beyond');
   root.classList.add('waiting');
   path?.sync();
 }

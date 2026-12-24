@@ -151,3 +151,19 @@ The cat on the rug was returned too. It read as a striped cushion, so it is a cu
 | Frontend      | After a change of language the tab looks for its icon in the wrong folder           | Its address is made absolute before the page changes its own                                                           |
 | Frontend      | In Safari a wheel turned while the magazine opens rolls the page behind it          | The magazine keeps the wheel to itself                                                                                 |
 | Reliability   | If the graphics card is lost the page turns into another page and jumps             | The photograph of the same slide comes back, and the projector returns if the card does                                |
+
+## Round 13. Everything that can be seen can be pressed
+
+| Role        | Bad                                                                                         | Changed                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Frontend    | For two thirds of a second after a change of language "Send me a box" leads out of the site | Every address is written out in full before the page changes its own; a test looks at all of them on every frame |
+| Interaction | The language answers only when the other page has arrived                                   | The words begin to turn on the press; the other page is already here                                             |
+| Interaction | Ten seconds without a light switch, without the line on the washing, without a way in       | All three work on photographs, and the projector finds them the way they were left                               |
+| Interaction | The magazine opens on black while the room is on its way                                    | A photograph of the drum and its fan                                                                             |
+| Interaction | On a short phone the names lie on top of the fan and the way out is below the edge          | The names turn under the fan, the way out stays                                                                  |
+| Writing     | "Jump in!", but there is nowhere to jump and nothing says how to leave                      | The way back at once, then what can be done here: look around                                                    |
+| Design      | On a phone two titles stand on the edge of the picture                                      | The shade begins above the first line                                                                            |
+| Interaction | Pressing the name of the site on its first slide does nothing                               | The slide is taken out and put back                                                                              |
+| Performance | The room is fetched together with the first photograph, and every film after it             | The photograph first, then the room, then only the films next door                                               |
+| Writing     | On a slow machine the line about the sheet is read while we still stand in front of it      | The words wait for the walk, not for a clock                                                                     |
+| Layout      | At 150 % zoom the names lie on the fan and the lamp is gone from the header                 | One column of names, the whole header                                                                            |

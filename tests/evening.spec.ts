@@ -235,6 +235,47 @@ test('a photograph of the room hangs there before the projector is ready', async
   await expect.poll(() => shown('price')).toBe(true);
 });
 
+test('the switch, the line, the magazine and the way in work on photographs', async ({ page }) => {
+  await page.route('**/room/**', () => undefined);
+  await page.goto('./');
+  const html = page.locator('html');
+  await page.waitForTimeout(1200);
+  test.skip(await html.evaluate((e) => e.classList.contains('flat')), 'no graphics card here');
+  const drawn = (q: string) =>
+    page
+      .locator(q)
+      .evaluate(
+        (e: HTMLImageElement) => e.naturalWidth > 0 && getComputedStyle(e).display !== 'none',
+      );
+
+  const lamp = page.locator('[data-lights]:visible').first();
+  await lamp.click();
+  await expect(lamp).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#title > .other.here')).toBeVisible();
+  await lamp.click();
+  await expect(page.locator('#title > .other')).toBeHidden();
+
+  await page.locator('[data-menu]').click();
+  await expect.poll(() => drawn('.magazine .still img')).toBe(true);
+  await page.locator('.magazine a[href$="#washing"]').click();
+  await expect(page.locator('#washing')).toHaveClass(/on.*hung|hung.*on/);
+  const line = () =>
+    page.locator('#washing > .worn img').evaluate((e) => getComputedStyle(e).clipPath);
+  const before = await line();
+  await page.locator('#wipe').focus();
+  await page.keyboard.press('End');
+  expect(await line()).not.toBe(before);
+
+  await page.locator('#washing [data-enter]').click();
+  await expect(html).toHaveClass(/(^| )in( |$)/);
+  await expect(page.locator('#washing > .within')).toHaveCSS('opacity', '1');
+  const back = page.locator('#washing [data-leave]');
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(html).not.toHaveClass(/(^| )in( |$)/);
+  await expect(page.locator('#washing [data-enter]')).toBeVisible();
+});
+
 test('the remote control goes one slide at a time and stops at both ends', async ({ page }) => {
   await live(page);
   const back = page.locator('.remote [data-step="-1"]');
@@ -320,7 +361,7 @@ test('without a graphics card the evening is a page of photographs', async ({ pa
   await page.locator('[data-menu]').click();
   await page.locator('.magazine a[href$="#snow"]').click();
   await expect(page.locator('#snow h2')).toBeInViewport();
-  await expect(page.locator('#snow .still img')).toBeVisible();
+  await expect(page.locator('#snow .still:not(.within) img')).toBeVisible();
   await expect(page.locator('[data-enter]:visible')).toHaveCount(0);
 });
 
