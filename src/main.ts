@@ -170,12 +170,23 @@ if (home)
     new Image().src = `${strings.root}stills/order${tall ? '-tall' : ''}.webp`;
   }, 6000);
 // Words and the photograph first, all of it. The room weighs three megabytes and comes in after them.
+// Whoever does not wait turns to the next slide or opens the magazine: those two go ahead of it as well.
 const seen = async (): Promise<void> => {
-  const image = $<HTMLImageElement>('.hung .still img, .post .still img, .gone .still img');
   const late = new Promise((ok) => setTimeout(ok, 4000));
-  await Promise.race([late, Promise.all([image?.decode(), document.fonts.ready])]).catch(
-    () => undefined,
-  );
+  const up = async (where: string): Promise<void> => {
+    const image = $<HTMLImageElement>(where);
+    if (!image) return;
+    image.loading = 'eager';
+    await image.decode();
+  };
+  const all = async (): Promise<void> => {
+    await Promise.all([
+      up('.hung .still img, .post .still img, .gone .still img'),
+      document.fonts.ready,
+    ]);
+    await up(home ? '.hung + .slot .still img' : '.magazine .still img');
+  };
+  await Promise.race([late, all()]).catch(() => undefined);
 };
 requestAnimationFrame(() =>
   setTimeout(() => {

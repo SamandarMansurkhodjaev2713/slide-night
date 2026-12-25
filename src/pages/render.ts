@@ -1,6 +1,7 @@
 import type { Content } from '../content/en';
 import { type ShotName, TALL, WIDE } from '../gl/shots';
 import { DECK, DEEP, type StationId } from '../state/deck';
+import far from './far.json';
 import { count, days, euros, RANGE, slidesWord } from '../state/price';
 
 export type Page = 'home' | 'order' | 'lost';
@@ -17,7 +18,8 @@ const quote = (s: string): string => s.replaceAll('&', '&amp;').replaceAll('"', 
 /** `mine` names the words that take the place of these once the visitor has a label. */
 const mount = (href: string, text: string, mine = ''): string =>
   `<a class="mount" href="${href}"><span${mine ? ` data-label="${mine}"` : ''}>${text}</span></a>`;
-/** Two photographs have words in them, so there are two of each. */
+const FAR: Readonly<Record<string, string>> = far;
+/** Three photographs have words in them, so there are two of each. */
 const WORDY = ['tent', 'yours', 'price'];
 const MIDDLE = [0, 0] as const;
 /** Where the lens points, in hundredths of the frame. The photograph is pinned there and shows more than any window. */
@@ -32,9 +34,14 @@ const still = (
   alt: string,
   { first = false, shot = name as ShotName | null, as = '' } = {},
 ): string => {
-  const at = `${root}stills/${t.lang === 'ru' && WORDY.includes(name) ? 'ru/' : ''}${name}`;
+  const file = `${t.lang === 'ru' && WORDY.includes(name) ? 'ru/' : ''}${name}`;
+  const at = `${root}stills/${file}`;
   const load = first ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
-  return `<picture class="still${as}" style="${axis(shot)}"><source media="(max-aspect-ratio: 17/20)" srcset="${at}-tall.webp"><img src="${at}.webp" alt="${quote(alt)}" width="1600" height="1024" ${load} decoding="async"></picture>`;
+  // The same photograph the size of a stamp, inside the page itself: on the wall at once, only out of focus.
+  const stamp = (key: string): string =>
+    FAR[key] ? `url(data:image/webp;base64,${FAR[key]})` : 'none';
+  const small = `--far:${stamp(file)};--far-t:${stamp(`${file}-tall`)}`;
+  return `<picture class="still${as}" style="${axis(shot)};${small}"><source media="(max-aspect-ratio: 17/20)" srcset="${at}-tall.webp"><img src="${at}.webp" alt="${quote(alt)}" width="1600" height="1024" ${load} decoding="async"></picture>`;
 };
 
 const language = ({ t, page }: Context): string => {

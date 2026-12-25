@@ -13,7 +13,7 @@ const SCREEN = {
 const twin = (address: string): string => address.replace('/stills/', '/stills/other/');
 
 export interface Photos {
-  /** Put up the photograph of this slide; the old one stays until the new one is here. */
+  /** Put up the photograph of this slide. It is on the wall at once, and comes into focus when all of it is here. */
   hang(i: number): Promise<void>;
   /** The switch; null when nobody has touched it on this slide. */
   switched: boolean | null;
@@ -40,7 +40,7 @@ export function photos(slots: readonly HTMLElement[]): Photos {
         $$<HTMLImageElement>('.still img', s).map((image) => ({ image, at })),
       ),
     ];
-    const far = (at: number): number => (at < 0 ? 0.5 : at < hung ? (hung - at) * 2.5 : at - hung);
+    const far = (at: number): number => (at < 0 ? 1.2 : at < hung ? (hung - at) * 2.5 : at - hung);
     while (root.classList.contains('waiting')) {
       const next = all
         .filter(({ image, at }) => image?.loading === 'lazy' && far(at) < 2.6)
@@ -91,11 +91,14 @@ export function photos(slots: readonly HTMLElement[]): Photos {
       if (i !== hung) all.switched = null;
       hung = i;
       show();
+      slots.forEach((s, k) => s.classList.toggle('hung', k === i));
       const images = $$<HTMLImageElement>('.still:not(.within) img', slots[i]);
-      for (const image of images) image.loading = 'eager';
+      for (const image of images) {
+        image.fetchPriority = 'high';
+        image.loading = 'eager';
+      }
       await Promise.all(images.map((image) => image.decode())).catch(() => undefined);
       if (hung !== i) return;
-      slots.forEach((s, k) => s.classList.toggle('hung', k === i));
       root.classList.add('lit');
       void gather();
     },

@@ -20,9 +20,18 @@ export function magazine(scene: () => Evening | null, path: Path | null, machine
       else a.removeAttribute('aria-current');
     });
   };
+  // Safari hears a wheel before it notices that a dialog has opened, and rolls the page behind it.
+  let held = 0;
+  let opened = 0;
+  addEventListener('scroll', () => {
+    if (box.open && performance.now() - opened < 800 && Math.abs(scrollY - held) > 1)
+      scrollTo({ top: held, behavior: 'instant' });
+  });
   button.addEventListener('click', () => {
     mark();
     button.setAttribute('aria-expanded', 'true');
+    held = scrollY;
+    opened = performance.now();
     box.showModal();
     root.classList.add('picking');
     scene()?.openMenu(true);

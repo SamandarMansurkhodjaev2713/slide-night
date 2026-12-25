@@ -25,6 +25,8 @@ const said = (n: Node): n is Text => n.nodeType === Node.TEXT_NODE && !!n.nodeVa
 /** Both pages come from one template, so they can be walked side by side. Only words are taken: state stays. */
 function retype(mine: Element, theirs: Element): void {
   if (mine.matches('script, canvas, .error, [data-said]')) return;
+  // Three of the photographs have words in them, and so have their small copies.
+  if (mine.matches('.still')) mine.setAttribute('style', theirs.getAttribute('style') ?? '');
   for (const name of WORDS) {
     const word = theirs.getAttribute(name);
     if (word === null || word === mine.getAttribute(name)) continue;

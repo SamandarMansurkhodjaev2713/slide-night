@@ -276,6 +276,38 @@ test('the switch, the line, the magazine and the way in work on photographs', as
   await expect(page.locator('#washing [data-enter]')).toBeVisible();
 });
 
+test('every slide has its own picture within 300 ms, however slow the network is', async ({
+  page,
+}) => {
+  // The worst evening there is: neither the room nor a single photograph after the first one arrives.
+  await page.route(/\/(room|small|stills)\/(?!title)/, () => undefined);
+  await page.goto('./');
+  await page.waitForTimeout(1200);
+  const html = page.locator('html');
+  test.skip(await html.evaluate((e) => e.classList.contains('flat')), 'no graphics card here');
+  const ids = await page.locator('.slot').evaluateAll((all) => all.map((e) => e.id));
+  for (const id of [...ids.slice(1), 'washing', 'title', 'price']) {
+    await page.evaluate((x) => {
+      const slot = document.getElementById(x);
+      if (slot) scrollTo({ top: slot.offsetTop + 40, behavior: 'instant' });
+    }, id);
+    await page.waitForTimeout(300);
+    const wall = await page.evaluate(() => {
+      const seen = [...document.querySelectorAll('.slot > .still')].filter(
+        (e) => getComputedStyle(e).display !== 'none' && !e.matches('.within'),
+      );
+      const image = seen[0]?.querySelector('img');
+      return {
+        slides: [...new Set(seen.map((e) => e.parentElement?.id))],
+        light: seen[0] ? getComputedStyle(seen[0]).opacity : '',
+        far: image ? getComputedStyle(image).backgroundImage.startsWith('url("data:') : false,
+        words: document.querySelector('.slot.on')?.id,
+      };
+    });
+    expect(wall, id).toEqual({ slides: [id], light: '1', far: true, words: id });
+  }
+});
+
 test('the remote control goes one slide at a time and stops at both ends', async ({ page }) => {
   await live(page);
   const back = page.locator('.remote [data-step="-1"]');
