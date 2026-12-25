@@ -136,6 +136,35 @@ test('the page remembers whose label is written, in both languages', async ({ pa
   await expect(page.locator('[data-said]')).toContainText('Vera Lind');
 });
 
+test('every name in the magazine is whole at every size', async ({ page }) => {
+  await open(page, './ru/');
+  for (const [width, height] of [
+    [320, 640],
+    [360, 740],
+    [390, 844],
+    [768, 1024],
+    [844, 390],
+    [1008, 553],
+    [1440, 780],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.locator('[data-menu]').click();
+    const cut = await page.locator('.magazine li a').evaluateAll((all) =>
+      all
+        .filter((a) => {
+          const words = document.createRange();
+          words.selectNodeContents(a);
+          const { left, right } = words.getBoundingClientRect();
+          return left < 0 || right > innerWidth || a.getBoundingClientRect().height < 32;
+        })
+        .map((a) => a.textContent),
+    );
+    expect(cut, `${width}×${height}`).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.magazine')).toBeHidden();
+  }
+});
+
 test('nothing scrolls the page but the visitor', async ({ page }) => {
   const lit = await open(page);
   const at = () => page.evaluate(() => scrollY);
@@ -227,7 +256,8 @@ test('a photograph of the room hangs there before the projector is ready', async
   for (const id of ['picnic', 'price']) {
     await reach(page, id);
     await expect(page.locator(`#${id}`)).toHaveClass(/on.*hung|hung.*on/);
-    expect(await shown(id)).toBe(true);
+    // Its small copy is up already; the photograph itself comes into focus when it arrives.
+    await expect.poll(() => shown(id), { timeout: 3_000 }).toBe(true);
     await expect(page.locator('.slot.hung')).toHaveCount(1);
   }
   await page.locator('[data-lang]').click();
@@ -274,6 +304,10 @@ test('the switch, the line, the magazine and the way in work on photographs', as
   await back.click();
   await expect(html).not.toHaveClass(/(^| )in( |$)/);
   await expect(page.locator('#washing [data-enter]')).toBeVisible();
+  // The picture itself is the same door.
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.mouse.click(width * 0.66, height * 0.3);
+  await expect(html).toHaveClass(/(^| )in( |$)/);
 });
 
 test('every slide has its own picture within 300 ms, however slow the network is', async ({
@@ -281,7 +315,7 @@ test('every slide has its own picture within 300 ms, however slow the network is
 }) => {
   // The worst evening there is: neither the room nor a single photograph after the first one arrives.
   await page.route(/\/(room|small|stills)\/(?!title)/, () => undefined);
-  await page.goto('./');
+  await page.goto('./', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
   const html = page.locator('html');
   test.skip(await html.evaluate((e) => e.classList.contains('flat')), 'no graphics card here');
@@ -306,6 +340,31 @@ test('every slide has its own picture within 300 ms, however slow the network is
     });
     expect(wall, id).toEqual({ slides: [id], light: '1', far: true, words: id });
   }
+});
+
+test('a mistake on the label moves nothing, and each one has its own answer', async ({ page }) => {
+  await page.goto('./order.html');
+  const boxes = () =>
+    page
+      .locator('.field input')
+      .evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top + scrollY)));
+  const before = await boxes();
+  await page.locator('#email').fill('nobody');
+  await page.locator('button[type=submit]').click();
+  const [name, email] = [page.locator('#name-error'), page.locator('#email-error')];
+  await expect(name).not.toBeEmpty();
+  await expect(email).toContainText('@');
+  const wide = (page.viewportSize()?.width ?? 0) >= 640;
+  if (wide) expect(await boxes()).toEqual(before);
+  await page.locator('#email').fill('');
+  await expect(email).not.toContainText('@');
+  await expect(email).not.toBeEmpty();
+  // An empty square looks empty.
+  const box = page.locator('#glass');
+  await expect(box).toHaveCSS('background-color', 'rgb(255, 250, 240)');
+  await page.locator('.tick').click();
+  await expect(box).toBeChecked();
+  await expect(box).toHaveCSS('background-color', 'rgb(31, 73, 196)');
 });
 
 test('the remote control goes one slide at a time and stops at both ends', async ({ page }) => {

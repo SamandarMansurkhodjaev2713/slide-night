@@ -61,15 +61,16 @@ function header(c: Context): string {
 <div class="tools">
 <button type="button" class="tool" data-menu aria-haspopup="dialog" aria-expanded="false">${t.nav.menu}</button>
 ${home ? `<button type="button" class="tool wide" data-lights aria-pressed="false">${t.nav.lightsOn}</button>` : ''}
-<button type="button" class="tool wide" data-sound aria-pressed="false">${t.nav.soundOff}</button>
+<button type="button" class="tool wide" data-sound aria-pressed="false">${t.nav.soundOn}</button>
 ${language(c)}
 </div>
 </header>
 <dialog class="magazine" aria-label="${t.nav.menuTitle}">
 <ol>${DECK.map((s, i) => `<li style="--i:${i}"><a href="${link(s.id)}" data-pick="${i}"><b>${i + 1}</b><span>${t.slots[i]?.[0] ?? ''}</span></a></li>`).join('')}<li style="--i:12"><a href="order.html" data-pick="-1"><b>€</b><span data-label="menu">${t.nav.box}</span></a></li></ol>
 ${still(c, 'menu', '')}
+<button type="button" class="turn" tabindex="-1" aria-hidden="true"><i></i></button>
 <div class="below">
-<button type="button" class="tool" data-sound aria-pressed="false">${t.nav.soundOff}</button>
+<button type="button" class="tool" data-sound aria-pressed="false">${t.nav.soundOn}</button>
 <button type="button" class="tool" data-close>${t.nav.close}</button>
 </div>
 </dialog>`;
@@ -139,7 +140,7 @@ const HORN =
 const home = (c: Context): string => `<main id="evening">
 ${DECK.map((s, i) => `<section class="slot${i ? '' : ' on hung'}" id="${s.id}" data-i="${i}"${DEEP.includes(s.id) ? ' data-deep' : ''}>${still(c, s.id, c.t[s.id].alt, { first: !i })}${more(c, s.id)}<div class="say say-${s.id}">${body(c.t, s.id)}</div>${there(c.t, s.id)}</section>`).join('\n')}
 </main>
-<nav class="remote" aria-label="${c.t.nav.remote}"><button type="button" class="thumb" data-lights aria-pressed="false" aria-label="${c.t.nav.lightsOn}">${BULB}</button><button type="button" class="thumb" data-sound aria-pressed="false" aria-label="${c.t.nav.soundOff}">${HORN}</button><button type="button" data-step="-1" aria-label="${c.t.nav.back}"><i></i></button><button type="button" data-step="1" aria-label="${c.t.nav.next}"><i></i></button></nav>`;
+<nav class="remote" aria-label="${c.t.nav.remote}"><button type="button" class="thumb" data-lights aria-pressed="false" aria-label="${c.t.nav.lightsOn}">${BULB}</button><button type="button" class="thumb" data-sound aria-pressed="false" aria-label="${c.t.nav.soundOn}">${HORN}</button><button type="button" data-step="-1" aria-label="${c.t.nav.back}"><i></i></button><button type="button" data-step="1" aria-label="${c.t.nav.next}"><i></i></button></nav>`;
 
 function order(c: Context): string {
   const f = c.t.order;
@@ -193,7 +194,7 @@ export function render(html: string, t: Content, page: Page, site = '/'): string
     stamps: t.stamps,
     card: t.yours.card,
     lights: [t.nav.lightsOn, t.nav.lightsOff],
-    sound: [t.nav.soundOff, t.nav.soundOn],
+    sound: [t.nav.soundOn, t.nav.soundOff],
     back: t.price.back,
     cleaned: t.washing.value,
     dark: t.yours.dark,

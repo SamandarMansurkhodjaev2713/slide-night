@@ -17,6 +17,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { picture } from './bitmap';
+import { carry } from './carry';
 import { BEAM, LIGHT } from './glsl';
 import type { Light } from './light';
 import { type PlaceName, PLACES, type Place as Plan } from './places';
@@ -334,22 +335,15 @@ export class Place {
       t.colorSpace = SRGBColorSpace;
       t.minFilter = LinearMipmapLinearFilter;
       t.anisotropy = small ? 2 : 6;
-      t.needsUpdate = true;
-      // One picture a frame: the slide on the wall must not stumble while the next room is carried in.
-      await breathe();
-      renderer.initTexture(t);
-      const image = t.image as { close?: () => void };
-      image.close?.();
-      return t;
+      // The slide on the wall must not stumble while the next room is carried in.
+      return carry(renderer, t);
     };
     const maps: Texture[] = [];
     for (const layer of manifest.layers)
       maps.push(await finish(await picture(`${at}/${layer.name}.webp`)));
     let shade: Texture | null = null;
     if (plan.shade) {
-      shade = await picture(`${root}places/${name}/shade.webp`);
-      shade.needsUpdate = true;
-      renderer.initTexture(shade);
+      shade = await carry(renderer, await picture(`${root}places/${name}/shade.webp`));
     }
     return new Place(name, plan, light, manifest, grids, maps, shade, small ? 0.5 : 1, upright);
   }

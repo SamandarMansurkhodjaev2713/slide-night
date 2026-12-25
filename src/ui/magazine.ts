@@ -1,5 +1,5 @@
 import type { Evening } from '../scene';
-import { $, $$, frame } from './dom';
+import { $, $$, calm, frame } from './dom';
 import type { Path } from './stations';
 import type { Machine } from '../audio/machine';
 
@@ -34,6 +34,7 @@ export function magazine(scene: () => Evening | null, path: Path | null, machine
     opened = performance.now();
     box.showModal();
     root.classList.add('picking');
+    more();
     scene()?.openMenu(true);
     machine.play('fan');
     (links.find((a) => a.hasAttribute('aria-current')) ?? links[0])?.focus();
@@ -47,6 +48,17 @@ export function magazine(scene: () => Evening | null, path: Path | null, machine
     button.focus({ preventScroll: true });
   });
   $('[data-close]', box)?.addEventListener('click', () => box.close());
+  // Names below the edge: a key says that there are more of them, until the last one is up.
+  const list = $('ol', box);
+  const more = (): void => {
+    if (list)
+      box.classList.toggle('more', list.scrollHeight - list.clientHeight - list.scrollTop > 24);
+  };
+  list?.addEventListener('scroll', more, { passive: true });
+  addEventListener('resize', more);
+  $('.turn', box)?.addEventListener('click', () =>
+    list?.scrollBy({ top: list.clientHeight * 0.7, behavior: calm.matches ? 'instant' : 'smooth' }),
+  );
   // A wheel turns the list and nothing else. Safari would roll the page behind the dialog while it is still opening.
   box.addEventListener(
     'wheel',

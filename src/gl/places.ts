@@ -84,8 +84,8 @@ export const PLACES: Record<PlaceName, Place> = {
     },
     way: [
       { at: [0, 0, 0], look: [0.2, -1.0, 6], focal: 5, aperture: 0.004 },
-      { at: [0.16, -0.03, 0.95], look: [0.45, -0.95, 7], focal: 7, aperture: 0.004 },
-      { at: [0.36, -0.04, 1.75], look: [0.65, -1.15, 9], focal: 9, aperture: 0.0028 },
+      { at: [0.1, -0.02, 0.6], look: [0.4, -0.85, 7], focal: 6, aperture: 0.002 },
+      { at: [0.2, -0.02, 1.15], look: [0.62, -0.8, 9], focal: 6, aperture: 0.0012 },
     ],
     ground: 'wood',
     light: 1.2,

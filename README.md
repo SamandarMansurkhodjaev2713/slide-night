@@ -43,7 +43,7 @@ Node 22 or newer. The Blender scene needs Git LFS.
 | `art`                      | Blender script and scene, light baking, slides, still photographs                                                                           |
 | `docs`                     | [Direction](docs/DIRECTION.md), [motion](docs/MOTION.md), [critique](docs/CRITIQUE.md), [performance and video memory](docs/PERFORMANCE.md) |
 
-Until the projector is ready a photograph of the same frame hangs in its place and the page already works; `art/stills.mjs` takes them. Without WebGL or without JavaScript the page is an article with the same photographs. With reduced motion the slides cross in the dark and nothing else moves.
+Until the projector is ready a photograph of the same frame hangs in its place and the page already works; `art/stills.mjs` takes them. After retaking any of them run `art/far.mjs`; after changing a film run `art/glow.mjs`. Without WebGL or without JavaScript the page is an article with the same photographs. With reduced motion the slides cross in the dark and nothing else moves.
 
 ## Frames
 

@@ -215,7 +215,11 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
     wipe?.addEventListener('input', clean);
     onLanguage(clean);
     clean();
-    hand(scene, machine, () => into(current()));
+    const deep = (): boolean =>
+      root.classList.contains('waiting') &&
+      slots[current()]?.dataset['deep'] !== undefined &&
+      !calm.matches;
+    hand(scene, machine, deep, () => into(current()));
   };
   show(current());
   return {
@@ -231,7 +235,12 @@ export function stations(scene: () => Evening | null, machine: Machine): Path {
 }
 
 /** The pointer is a hand in the beam. A press on empty air folds it into the next animal, a press on the picture goes in. */
-function hand(scene: () => Evening | null, machine: Machine, into: () => void): void {
+function hand(
+  scene: () => Evening | null,
+  machine: Machine,
+  deep: () => boolean,
+  into: () => void,
+): void {
   const root = document.documentElement;
   const at = (e: MouseEvent): [number, number] => [
     (e.clientX / frame.w) * 2 - 1,
@@ -240,9 +249,9 @@ function hand(scene: () => Evening | null, machine: Machine, into: () => void): 
   const busy = (e: Event): boolean =>
     root.classList.contains('in') ||
     !!(e.target as Element).closest('a, button, input, label, summary, details, dialog, .say');
-  /** The picture on the wall is a door, when there is something behind it. */
+  /** The picture on the wall is a door, when there is something behind it. A photograph is a door all over. */
   const door = (e: MouseEvent): boolean =>
-    !busy(e) && !$('dialog[open]') && !!scene()?.door(...at(e));
+    !busy(e) && !$('dialog[open]') && (scene()?.door(...at(e)) ?? deep());
   addEventListener(
     'pointermove',
     (e) => {

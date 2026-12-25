@@ -63,6 +63,9 @@
 * {
   box-sizing: border-box;
 }
+a[href] {
+  cursor: pointer;
+}
 html {
   background: var(--dark);
   -webkit-text-size-adjust: 100%;
@@ -288,7 +291,7 @@ a {
     filter: brightness(0.7);
   }
 }
-.live.door {
+:is(.live, .waiting).door {
   cursor: pointer;
 }
 .keys {
@@ -599,6 +602,7 @@ html:not(.js) .own :is(.mount, input) {
   }
 }
 :is(.live, .waiting).in .slot.on > .say {
+  pointer-events: none;
   opacity: 0;
   visibility: hidden;
   transition:
@@ -754,6 +758,10 @@ html:not(.js) .say-title h1 {
     'Seymour One',
     'Cut Paper',
     sans-serif;
+}
+/* Not an afterthought to the button above it. */
+.say .foot {
+  margin-top: 18px;
 }
 .live .say-price .sum b {
   position: absolute;
@@ -1189,6 +1197,33 @@ html:not(.live) .magazine:not([open]) > .still {
     outline-color: #0000;
   }
 }
+.turn {
+  position: absolute;
+  z-index: 1;
+  right: var(--edge);
+  bottom: calc(66px + env(safe-area-inset-bottom));
+  display: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(#efe5ce, #cfc1a1);
+  box-shadow:
+    0 4px 0 #6d6049,
+    0 8px 18px #000a;
+  cursor: pointer;
+}
+.turn:active {
+  translate: 0 3px;
+  box-shadow: 0 1px 0 #6d6049;
+}
+.turn i {
+  width: 16px;
+  height: 11px;
+  background: var(--pencil);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
 .voice {
   position: absolute;
   width: 1px;
@@ -1276,6 +1311,9 @@ html:not(.live) .magazine:not([open]) > .still {
   .label form > :is(.field:nth-of-type(3), .small) {
     grid-column: 1 / -1;
   }
+  .label form > .field {
+    align-self: start;
+  }
   .label form > .tick {
     margin-bottom: 14px;
   }
@@ -1296,11 +1334,26 @@ html:not(.live) .magazine:not([open]) > .still {
 .label .error {
   color: #a3200a;
 }
+/* The line for a mistake is there before the mistake, so nothing moves when one is made. */
+.field .error {
+  min-height: 1.4em;
+  max-width: none;
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.field .error:empty {
+  display: block;
+}
 .label :focus-visible {
   outline-color: #1f49c4;
 }
+/* The frame of the line being written on stays off the answer under it. */
+.field :is(input, select):focus-visible {
+  outline-offset: 0;
+}
 .field {
-  margin: 0 0 14px;
+  margin: 0 0 6px;
 }
 .field label {
   display: block;
@@ -1340,11 +1393,21 @@ html:not(.live) .magazine:not([open]) > .still {
   min-height: 48px;
   cursor: pointer;
 }
+/* An empty square is empty: drawn here, because a dark page gives it a dark filling. */
 .tick input {
-  width: 24px;
-  height: 24px;
+  appearance: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
   margin: 0;
-  accent-color: #1f49c4;
+  border: 2px solid var(--pencil);
+  border-radius: 3px;
+  background: #fffaf0 center / 20px no-repeat;
+}
+.tick input:checked {
+  border-color: #1f49c4;
+  background-color: #1f49c4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff6e2' stroke-width='3'%3E%3Cpath d='m3.5 10.5 4.5 4.5 8.5-10'/%3E%3C/svg%3E");
 }
 .label .sum {
   margin: 10px 0 18px;
@@ -1356,6 +1419,22 @@ html:not(.live) .magazine:not([open]) > .still {
 }
 .label .mount {
   margin: 0 0 14px;
+}
+/* The label is written: what it was for has been said, and the name on the wall wants to be seen whole. */
+.sent .label > :is(h1, h1 + p) {
+  display: none;
+}
+.done h2 {
+  font-size: clamp(1.7rem, 1.2rem + 1.4vw, 2.5rem);
+}
+@media (min-aspect-ratio: 17/20) {
+  .sent .label {
+    max-width: min(30rem, 37vw);
+  }
+}
+/* The label is longer than most windows: the header goes up with it instead of lying on what is being filled in. */
+[data-page='order'] .top {
+  position: absolute;
 }
 .gone .say {
   z-index: 2;
@@ -1386,7 +1465,7 @@ html:not(.live) .magazine:not([open]) > .still {
   }
 }
 /* Held upright, the lamp and the sound lie on the remote control, under the thumb. */
-@media (max-width: 660px), (max-aspect-ratio: 17/20) {
+@media (max-width: 760px), (max-aspect-ratio: 17/20) {
   .tools .wide {
     display: none;
   }
@@ -1430,8 +1509,28 @@ html:not(.live) .magazine:not([open]) > .still {
     margin-top: 0;
   }
 }
+@media (max-height: 460px) and (min-aspect-ratio: 17/20) {
+  .sent .label {
+    max-width: 43vw;
+    padding: 10px 20px;
+  }
+  .done > p {
+    margin-block: 0.6em 0;
+    line-height: 1.35;
+  }
+}
+/* A laptop with its browser open: the whole label, down to its lower edge. */
+@media (min-width: 900px) and (min-height: 641px) and (max-height: 850px) {
+  .post {
+    padding-block: 64px 14px;
+  }
+  .label {
+    padding-block: 14px 12px;
+  }
+}
 /* Thirteen names in two columns, so that every one of them is still as tall as a finger. */
-@media (max-height: 519px), (max-height: 640px) and (hover: none) {
+@media (min-aspect-ratio: 17/20) and (max-height: 519px),
+  (min-aspect-ratio: 17/20) and (max-height: 640px) and (hover: none) {
   .magazine::backdrop,
   .magazine > .still::after {
     background: linear-gradient(90deg, #080504f0 44%, #080504b3 58%, #08050400 78%);
@@ -1531,6 +1630,11 @@ html:not(.live) .magazine:not([open]) > .still {
     inset: -110px -100vw -140px;
     background: linear-gradient(#08050400, #0805048c 60px, #080504d9 104px, #080504f2 60%);
   }
+  /* The figure on the wall is the answer to the question under it: the shade begins between the two. */
+  .slot > .say-price::before {
+    inset-block-start: -50px;
+    background: linear-gradient(#08050400, #080504a6 34px, #080504eb 66px, #080504f2 60%);
+  }
   .js:not(.flat) .slot[data-deep] {
     height: 200svh;
   }
@@ -1588,6 +1692,10 @@ html:not(.live) .magazine:not([open]) > .still {
     flex: none;
     margin-top: 4px;
   }
+  /* There are more names than fit: a key for the thumb says so, and turns them. */
+  .magazine.more .turn {
+    display: grid;
+  }
   .magazine::backdrop,
   .magazine > .still::after {
     background: linear-gradient(#08050400 26%, #080504e6 44%);
@@ -1599,6 +1707,10 @@ html:not(.live) .magazine:not([open]) > .still {
   .post {
     padding: 40svh 12px 24px;
   }
+  .sent .post {
+    align-items: end;
+    padding-top: min(54svh, 100svh - 372px);
+  }
   .label {
     padding: 22px 18px;
   }
@@ -1607,9 +1719,29 @@ html:not(.live) .magazine:not([open]) > .still {
   }
 }
 /* The name stays on one line on the narrowest phones. */
+@media (max-width: 345px) {
+  .top {
+    padding-inline: 4px;
+  }
+  .top .word {
+    padding-inline: 8px 0;
+    font-size: 15px;
+  }
+  .top .tool {
+    padding-inline: 7px;
+    font-size: 15px;
+  }
+}
 @media (max-width: 379px) {
   .word {
     font-size: 16.5px;
+  }
+  .done .act {
+    gap: 12px;
+  }
+  .done :is(.key, .link) {
+    padding-inline: 8px;
+    font-size: 15px;
   }
 }
 /* A tablet held upright is read from further away than a phone, and there is room. */

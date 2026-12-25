@@ -1,6 +1,6 @@
 /** The order of the evening. Build and browser read the same list. */
 export type Film = 'lake' | 'dive' | 'washing' | 'tent' | 'picnic' | 'cat' | 'snow';
-export type Card = 'title' | 'yours' | 'price' | 'ask' | 'white';
+export type Card = 'title' | 'yours' | 'name' | 'price' | 'ask' | 'white';
 
 export interface Station {
   readonly id: string;

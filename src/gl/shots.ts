@@ -36,6 +36,7 @@ type Names =
   | 'lights'
   | 'menu'
   | 'order'
+  | 'done'
   | 'lost'
   | 'exit';
 
@@ -170,6 +171,16 @@ export const WIDE: Record<Names, Shot> = {
     focal: 1.4,
     aperture: 0.006,
     push: [0.03, -0.03, -0.05],
+  },
+  // The label lies on the left, the name on it is up on the right, all of it.
+  done: {
+    eye: [-0.5, 1.22, 1.5],
+    at: [0.3, 1.2, -2.55],
+    fov: 34,
+    shift: [0.5, 0.03],
+    focal: 4,
+    aperture: 0.012,
+    push: [0.05, 0, -0.16],
   },
   lost: {
     eye: [-0.2, 1.24, 0.9],
@@ -321,6 +332,15 @@ export const TALL: Record<Names, Shot> = {
     focal: 1.4,
     aperture: 0.005,
     push: [0, -0.02, -0.03],
+  },
+  done: {
+    eye: [0, 1.25, 0.2],
+    at: [0, 1.25, -2.55],
+    fov: 50.5,
+    shift: [0, 0.14],
+    focal: 2.75,
+    aperture: 0.008,
+    push: [0, 0, -0.05],
   },
   lost: {
     eye: [0, 1.25, 0.2],

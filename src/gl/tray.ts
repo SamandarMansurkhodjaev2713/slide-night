@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   DataTexture,
   type BufferGeometry,
+  type CanvasTexture,
   Euler,
   Group,
   InstancedBufferAttribute,
@@ -17,7 +18,7 @@ import {
   Vector3,
 } from 'three';
 import type { Light } from './light';
-import { MOUNT, mountGeometry, mountMaterial, mountPrint } from './mount';
+import { MOUNT, mountMaterial, mountPrint } from './mount';
 import type { Shot } from './shots';
 import { smooth } from './view';
 
@@ -49,7 +50,6 @@ export class Tray {
   private readonly drum = new Group();
   private readonly rest: InstancedMesh<BoxGeometry, ShaderMaterial>;
   private readonly ours: Ours[];
-  private readonly shape = mountGeometry();
   private readonly blank: DataTexture;
   private readonly fanOrigin = new Vector3();
   private readonly fanX = new Vector3();
@@ -71,9 +71,14 @@ export class Tray {
   loaded = 0;
   picked = -1;
 
-  constructor(light: Light, labels: readonly Label[]) {
+  /** The cardboard and what is written on it are cut beforehand, a piece at a time. */
+  constructor(
+    light: Light,
+    private readonly shape: BufferGeometry,
+    prints: readonly CanvasTexture[],
+  ) {
     const slot: [number, number, number] = [CENTRE.x - RADIUS, CENTRE.y - 0.045, CENTRE.z];
-    const count = SLOTS - labels.length;
+    const count = SLOTS - prints.length;
     this.rest = new InstancedMesh(
       new BoxGeometry(MOUNT.side, MOUNT.side, MOUNT.thick),
       mountMaterial(light, null, slot),
@@ -90,7 +95,7 @@ export class Tray {
     ];
     const m = new Matrix4();
     for (let i = 0; i < count; i++) {
-      const k = labels.length + i;
+      const k = prints.length + i;
       // A few slots are empty, as they always are.
       const gone = k % 13 === 5 || k % 29 === 11 ? -0.2 : 0;
       const wobble = ((k * 37) % 11) / 11 - 0.5;
@@ -111,12 +116,9 @@ export class Tray {
     const blank = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     blank.needsUpdate = true;
     this.blank = blank;
-    this.ours = labels.map((label) => {
+    this.ours = prints.map((print) => {
       const group = new Group();
-      const mount = new Mesh(
-        this.shape,
-        mountMaterial(light, mountPrint(label.number, label.stamp, label.note, 256), slot),
-      );
+      const mount = new Mesh(this.shape, mountMaterial(light, print, slot));
       const film = new Mesh(
         new PlaneGeometry(MOUNT.w, MOUNT.h),
         // Never without a picture: getting its first one would mean a new shader in the middle of a movement.

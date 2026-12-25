@@ -15,8 +15,11 @@ const RULES: Record<Field, (v: string) => boolean> = {
 /** The name as it goes up on the wall. */
 export const named = (name: string): Source => ({
   key: `name-${name}`,
-  card: 'yours',
-  text: name.replaceAll('|', ' ').slice(0, 18),
+  card: 'name',
+  text: name
+    .replace(/[|\s]+/g, ' ')
+    .trim()
+    .slice(0, 40),
 });
 
 /** An address label. When it is written, the lights go down and the name goes up on the wall. */
@@ -27,14 +30,17 @@ export function order(scene: () => Evening | null, amount: Amount, machine: Mach
   const button = $<HTMLButtonElement>('button[type="submit"]', form ?? document);
   const face = button?.firstElementChild as HTMLElement | null;
   if (!form || !done || !said || !button || !face) return;
-  const errors = (): Record<Field, string> =>
-    JSON.parse(form.dataset['errors'] ?? '{}') as Record<Field, string>;
+  /** `mail` is for an address that is there, but cannot be one. */
+  type Said = Field | 'mail';
+  const errors = (): Record<Said, string> =>
+    JSON.parse(form.dataset['errors'] ?? '{}') as Record<Said, string>;
   const input = (f: Field): HTMLInputElement | null => $<HTMLInputElement>(`#${f}`, form);
   const check = (f: Field): boolean => {
     const e = input(f);
-    const ok = RULES[f](e?.value.trim() ?? '');
+    const value = e?.value.trim() ?? '';
+    const ok = RULES[f](value);
     const note = $(`#${f}-error`, form);
-    if (note) note.textContent = ok ? '' : errors()[f];
+    if (note) note.textContent = ok ? '' : errors()[f === 'email' && value ? 'mail' : f];
     e?.setAttribute('aria-invalid', String(!ok));
     return ok;
   };
@@ -96,7 +102,7 @@ export function order(scene: () => Evening | null, amount: Amount, machine: Mach
         put(true);
         done.focus({ preventScroll: true });
         scrollTo({ top: 0, behavior: 'instant' });
-        scene()?.special('yours', named(name), false);
+        scene()?.special('done', named(name), false);
       },
       calm.matches ? 0 : 900,
     );

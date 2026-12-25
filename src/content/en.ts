@@ -49,7 +49,7 @@ export const en = {
   stamps: { summer: 'JUL 76', winter: 'DEC 71' },
   title: {
     h: 'Slide Night',
-    p: 'Post us your old slides. They come home with the files.',
+    p: 'Post us your old slides. We scan them and send them home with the files.',
     own: 'or put your own slide in',
     alt: 'A dark living room. A slide projector throws the words Slide Night on a screen.',
   },
@@ -154,8 +154,9 @@ export const en = {
     sending: 'Writing the label',
     pay: 'You pay when the files arrive.',
     errors: {
-      name: 'Who should we put on the label?',
-      email: 'We need an email to tell you the box has left.',
+      name: 'Whose name goes on it?',
+      email: 'Where do we write to?',
+      mail: 'Check the @ and the dot.',
       address: 'Street, number, postcode and town, so the box finds you.',
     },
     doneTitle: 'The label is written',

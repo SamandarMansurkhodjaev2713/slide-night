@@ -17,6 +17,7 @@ import {
 import type { Cycle } from '../motion/cycle';
 import { Beam } from './beam';
 import { picture } from './bitmap';
+import { carry } from './carry';
 import { Fur } from './fur';
 import { Gate } from './gate';
 import { Hand } from './hand';
@@ -30,6 +31,7 @@ import { Prints } from './prints';
 import { type Shot, type ShotName, TALL, WIDE } from './shots';
 import { type Slide, SlideBox } from './slides';
 import { type Atlas, type Maps, surface } from './surface';
+import { mountGeometry, mountPrint } from './mount';
 import { type Label, Tray } from './tray';
 import { Glide, smooth, View } from './view';
 
@@ -117,6 +119,8 @@ export class Stage {
     maps: Maps,
     lights: Record<string, Texture>,
     labels: readonly Label[],
+    tray: ConstructorParameters<typeof Tray>[1],
+    prints: ConstructorParameters<typeof Tray>[2],
     photos: readonly Texture[],
   ) {
     this.slides = new SlideBox(renderer);
@@ -146,7 +150,7 @@ export class Stage {
     if (hand) hand.value = this.hand.texture;
     this.screen = new Screen(this.light);
     this.beam = new Beam(this.light, quality.steps, quality.motes);
-    this.tray = new Tray(this.light, labels);
+    this.tray = new Tray(this.light, tray, prints);
     this.gate = new Gate(this.light, labels[4] ?? { number: '5', stamp: '', note: '' });
     this.prints = new Prints(this.light, photos);
     this.room.add(
@@ -178,17 +182,6 @@ export class Stage {
     renderer.setPixelRatio(1);
     renderer.setClearColor(new Color(0.0015, 0.0016, 0.0022));
     const loader = new TextureLoader();
-    // Unpacked elsewhere, carried in one at a time: the words on the page must not wait for the furniture.
-    let door = Promise.resolve();
-    const carry = (t: Texture): Promise<Texture> => {
-      t.needsUpdate = true;
-      const mine = door.then(async () => {
-        await new Promise((ok) => setTimeout(ok, 8));
-        renderer.initTexture(t);
-      });
-      door = mine;
-      return mine.then(() => t);
-    };
     // A phone gets the same light at half the size: it is smooth, nobody will miss it.
     const paint = `${root}room/${small ? 'small/' : ''}`;
     const tile = async (name: string, colour: boolean): Promise<Texture> => {
@@ -197,14 +190,14 @@ export class Stage {
       t.minFilter = LinearMipmapLinearFilter;
       t.anisotropy = small ? 4 : 8;
       if (colour) t.colorSpace = SRGBColorSpace;
-      return carry(t);
+      return carry(renderer, t, 4);
     };
     const lightmap = async (name: string): Promise<Texture> => {
       // glTF counts V from the top, so nothing is turned over.
       const t = await picture(`${paint}lm-${name}.webp`, false);
       t.generateMipmaps = false;
       t.minFilter = t.magFilter;
-      return carry(t);
+      return carry(renderer, t, 4);
     };
     const names = ['room-a', 'room-b', 'room-c', 'near-a', 'near-b', 'near-c'];
     // What hangs on the wall was taken by the same person, a second late.
@@ -220,6 +213,18 @@ export class Stage {
       tile('cloth', false),
       ...names.map(lightmap),
     ]);
+    // One big heap of small things is a stumble; the same things one after another are nothing.
+    const pause = (): Promise<void> => new Promise((ok) => setTimeout(ok, 8));
+    await pause();
+    const mount = mountGeometry();
+    const written: ReturnType<typeof mountPrint>[] = [];
+    for (const label of labels) {
+      await pause();
+      const print = mountPrint(label.number, label.stamp, label.note, 256);
+      renderer.initTexture(print);
+      written.push(print);
+    }
+    await pause();
     return new Stage(
       renderer,
       root,
@@ -229,6 +234,8 @@ export class Stage {
       { parquet, paper, wood, cloth },
       Object.fromEntries(names.map((n, i) => [n, lights[i] ?? new Texture()])),
       labels,
+      mount,
+      written,
       prints,
     );
   }
@@ -239,7 +246,7 @@ export class Stage {
    */
   async warm(cycle: Cycle): Promise<void> {
     const { renderer, room, gate, camera, post } = this;
-    const frame = () => new Promise((ok) => setTimeout(ok, 0));
+    const frame = () => new Promise((ok) => setTimeout(ok, 12));
     // Programs are kept per output format, so they are built for the target they will be drawn into.
     renderer.setRenderTarget(null);
     const last = post.last.compile(renderer);

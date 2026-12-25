@@ -2,7 +2,7 @@ import { CanvasTexture, SRGBColorSpace, type Texture, TextureLoader } from 'thre
 import type { Machine } from './audio/machine';
 import type { Quality } from './gl/post';
 import type { ShotName } from './gl/shots';
-import { drawCard, film, type Slide, small, type Source } from './gl/slides';
+import { drawCard, film, letterpress, type Slide, small, type Source } from './gl/slides';
 import { Stage } from './gl/stage';
 import type { Label } from './gl/tray';
 import { Cycle } from './motion/cycle';
@@ -34,6 +34,7 @@ const SMALL: Quality = { ratio: 1.75, samples: 2, taps: 14, steps: 14, motes: 42
 const FILMS = DECK.flatMap((s) => ('film' in s.slide ? [s.slide.film] : []));
 const YOURS = indexOf('yours');
 const PRICE = indexOf('price');
+const ASK = indexOf('ask');
 const CAT = indexOf('cat');
 const LIGHTS = indexOf('lights');
 
@@ -59,7 +60,11 @@ export class Evening {
   private raf = 0;
   private busyUntil = 0;
   private late = 0;
+  private behind = 0;
   private checked = 0;
+  /** How long this screen shows one picture, milliseconds. */
+  private beat = 16.7;
+  private quick = 0;
   private frames = 0;
   private begun = 0;
   /** The words are half way over; the slide waits for them. */
@@ -113,6 +118,10 @@ export class Evening {
     const evening = new Evening(stage, o);
     evening.resize();
     await copies;
+    if (!phone) {
+      await letterpress();
+      for (const i of [0, YOURS, PRICE, ASK]) await stage.slides.paint(evening.source(i));
+    }
     await stage.warm(evening.cycle);
     // Not every browser admits that it has no graphics card. Three frames tell.
     let cost = stage.cost(evening.cycle);
@@ -130,7 +139,7 @@ export class Evening {
     if (i === YOURS && this.photo)
       return { key: `photo-${this.photos}`, picture: this.sheet(this.photo) };
     if (i === LIGHTS && this.tonight)
-      return { key: `tonight-${this.photos}`, picture: this.tonight };
+      return { key: `tonight-${this.photos}`, picture: this.tonight, dim: true };
     if ('film' in s.slide) {
       const url = `${this.o.strings.root}slides/${s.slide.film}.webp`;
       return {
@@ -147,6 +156,7 @@ export class Evening {
       price: this.price,
       ask: '?',
       white: '',
+      name: '',
     };
     const card = s.slide.card;
     return { key: `${card}-${text[card]}`, card, text: text[card] };
@@ -434,7 +444,7 @@ export class Evening {
       } else continue;
       t.colorSpace = SRGBColorSpace;
       this.stage.thumb(i, t);
-      await new Promise((ok) => setTimeout(ok, 0));
+      await new Promise((ok) => setTimeout(ok, 16));
     }
   }
 
@@ -526,17 +536,23 @@ export class Evening {
   private measure(gap: number, now: number): void {
     if (gap > 200) return;
     this.frames++;
+    if (gap < 12) this.quick++;
     if (gap > 21) this.late++;
+    else if (gap > this.beat * 1.45) this.behind++;
     const early = now - this.begun < 4000;
     if (now - this.checked < (early ? 500 : 2000)) return;
     const share = this.late / this.frames;
+    const behind = (this.late + this.behind) / this.frames;
     const { stage } = this;
+    // More than a hundred pictures a second are worth a little sharpness, never a lot of it.
+    if (this.quick > this.frames * 0.5) this.beat = 8.4;
     if (share > 0.12)
       stage.sharp = Math.max(0.5, stage.sharp * (early && share > 0.4 ? 0.74 : 0.88));
-    else if (!early && share < 0.01 && stage.sharp < 1)
+    else if (behind > 0.06 && stage.sharp > 0.78) stage.sharp = Math.max(0.78, stage.sharp * 0.92);
+    else if (!early && behind < 0.01 && stage.sharp < 1)
       stage.sharp = Math.min(1, stage.sharp * 1.05);
     this.checked = now;
-    this.frames = this.late = 0;
+    this.frames = this.late = this.behind = this.quick = 0;
   }
 
   /** Kept for the next page of the same visit. */

@@ -92,7 +92,7 @@ async function projector(): Promise<void> {
   });
   if (strings.page === 'order') {
     const mine = written();
-    if (mine) ready.special('yours', named(mine.name), false, false);
+    if (mine) ready.special('done', named(mine.name), false, false);
     else ready.special('order', { key: 'white', card: 'white', text: '' }, true, false);
   }
   if (strings.page === 'lost') {
